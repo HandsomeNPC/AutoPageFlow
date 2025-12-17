@@ -95,22 +95,23 @@ export class ChatBrowserAgent {
         }
 
         this.isRunning = true
-        this.context = []
         this.stepCount = 0
         this.failureCount = 0
         this.lastAction = ''
 
-        try {
-            // 构建系统提示词
+        // 如果 context 为空，则初始化系统提示词
+        if (this.context.length === 0) {
             const systemPrompt = buildSystemPrompt()
             this.context.push({
                 role: 'system',
                 content: systemPrompt,
                 timestamp: Date.now()
             })
+        }
 
+        try {
             // 执行第一步
-            const result = await this.executeStep(task, true)
+            const result = await this.executeStep(task)
 
             if (result.finished) {
                 return result.message || 'Task completed'
@@ -137,6 +138,16 @@ export class ChatBrowserAgent {
     }
 
     /**
+     * 清空对话上下文
+     */
+    clearConversation(): void {
+        this.context = []
+        this.stepCount = 0
+        this.failureCount = 0
+        this.lastAction = ''
+    }
+
+    /**
      * 停止任务执行
      */
     stop(): void {
@@ -147,7 +158,7 @@ export class ChatBrowserAgent {
     /**
      * 执行单个步骤
      */
-    private async executeStep(userInput?: string, isFirstStep: boolean = false): Promise<ChatStepResult> {
+    private async executeStep(userInput?: string): Promise<ChatStepResult> {
         this.stepCount++
 
         try {
