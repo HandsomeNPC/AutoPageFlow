@@ -27,12 +27,8 @@ interface ChatAgentConfig extends AgentConfig {
 
 // 执行步骤结果
 interface ChatStepResult {
-    success: boolean
     finished: boolean
-    thinking?: string
-    action?: Record<string, any>
-    message?: string
-    pageInfo?: Record<string, any>
+    message: string
 }
 
 export class ChatBrowserAgent {
@@ -47,9 +43,6 @@ export class ChatBrowserAgent {
     // 标签页信息 - 包含所有打开的标签页
     private tabInfo: TabInfo[] = []
 
-    // 失败计数器，用于检测无限循环
-    private failureCount = 0
-    private lastAction = ''
 
     // 回调函数
     private readonly onThinking?: (thinking: string) => void
@@ -94,8 +87,6 @@ export class ChatBrowserAgent {
 
         this.isRunning = true
         this.stepCount = 0
-        this.failureCount = 0
-        this.lastAction = ''
 
         // 如果 context 为空，则初始化系统提示词
         if (this.context.length === 0) {
@@ -141,8 +132,6 @@ export class ChatBrowserAgent {
     clearConversation(): void {
         this.context = []
         this.stepCount = 0
-        this.failureCount = 0
-        this.lastAction = ''
     }
 
     /**
@@ -169,60 +158,6 @@ export class ChatBrowserAgent {
             // 触发思考过程
             this.onThinking?.(thinking)
 
-            const stepResult: ChatStepResult = {
-                success: false,
-                finished: true,
-                thinking,
-                action
-            }
-
-            // 执行动作
-            if (action) {
-                this.onAction?.(action)
-
-                try {
-                    // 检测重复失败的动作
-                    const actionStr = JSON.stringify(action)
-                    if (actionStr === this.lastAction && !stepResult.success) {
-                        this.failureCount++
-                    } else {
-                        this.failureCount = 0
-                        this.lastAction = actionStr
-                    }
-
-                    // 如果同一个动作失败超过3次，停止执行
-                    if (this.failureCount >= 3) {
-                        stepResult.finished = true
-                        stepResult.success = false
-                        stepResult.message = `检测到重复失败的动作，已停止执行。动作: ${actionStr}`
-                        return stepResult
-                    }
-
-                    const actionResult = await this.executeAction(action)
-                    stepResult.success = actionResult.success
-                    stepResult.message = actionResult.message
-
-                    // 如果成功，重置失败计数
-                    if (actionResult.success) {
-                        this.failureCount = 0
-                        this.lastAction = ''
-                    }
-
-                    if (actionResult.finished) {
-                        stepResult.finished = true
-                        stepResult.message = actionResult.message
-                    }
-                } catch (error) {
-                    stepResult.success = false
-                    stepResult.message = `执行操作失败: ${(error as Error).message}`
-                }
-            } else {
-                // 没有有效动作时，停止执行
-                stepResult.finished = true
-                stepResult.success = false
-                stepResult.message = '无法解析有效动作，已停止执行'
-            }
-
             // 添加AI回复到上下文
             this.context.push({
                 role: 'assistant',
@@ -231,13 +166,15 @@ export class ChatBrowserAgent {
                 timestamp: Date.now()
             })
 
+            // 执行操作并获取结果
+            const stepResult = await this.executeOperation(action)
+
 
             this.onStepComplete?.(stepResult)
             return stepResult
 
         } catch (error) {
             const errorResult: ChatStepResult = {
-                success: false,
                 finished: false,
                 message: `步骤执行失败: ${(error as Error).message}`
             }
@@ -248,6 +185,32 @@ export class ChatBrowserAgent {
         }
     }
 
+    /**
+     * 执行操作
+     */
+    private async executeOperation(action: string | undefined): Promise<ChatStepResult> {
+        if (!action) {
+            return {
+                finished: true,
+                message: '无法解析有效动作，已停止执行'
+            }
+        }
+
+        this.onAction?.({action})
+
+        try {
+            const actionResult = await this.executeAction({action})
+            return {
+                finished: actionResult.finished,
+                message: actionResult.message
+            }
+        } catch (error) {
+            return {
+                finished: true,
+                message: `执行操作失败: ${(error as Error).message}`
+            }
+        }
+    }
 
     /**
      * 切换到指定标签页
