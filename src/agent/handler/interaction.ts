@@ -15,21 +15,72 @@ export async function clickElement(params: { tabId?: string; element?: string })
     }
 
     try {
-        await chrome.scripting.executeScript({
+        const results = await chrome.scripting.executeScript({
             target: {tabId: parseInt(params.tabId!)},
             func: (selector: string) => {
-                const el = document.querySelector(selector) as HTMLElement
-                if (!el) {
-                    throw new Error(`Element not found: ${selector}`)
+                try {
+                    // 查找元素
+                    const el = document.querySelector(selector) as HTMLElement
+                    if (!el) {
+                        // 提供调试信息：查找相似的元素
+                        const allLinks = Array.from(document.querySelectorAll('a'))
+                        const similarElements = allLinks.slice(0, 10)
+                            .map((a, index) => {
+                                const text = a.textContent?.trim().substring(0, 30) || ''
+                                const href = a.getAttribute('href') || ''
+                                return `${index + 1}. a[href="${href}"] - Text: "${text}"`
+                            })
+                            .join('\n')
+                        return {
+                            success: false,
+                            error: `Element not found: ${selector}\n页面中的链接元素示例:\n${similarElements}`,
+                            totalLinks: allLinks.length
+                        }
+                    }
+
+                    // 检查元素是否可见和可点击
+                    const rect = el.getBoundingClientRect()
+                    const isVisible = rect.width > 0 && rect.height > 0
+                    const style = window.getComputedStyle(el)
+                    const isClickable = style.pointerEvents !== 'none' && style.display !== 'none'
+
+                    // 立即点击
+                    el.click()
+
+                    return {
+                        success: true,
+                        elementInfo: {
+                            tagName: el.tagName,
+                            text: el.textContent?.trim().substring(0, 50) || '',
+                            href: (el as HTMLAnchorElement).href || '',
+                            className: el.className || '',
+                            visible: isVisible,
+                            clickable: isClickable
+                        }
+                    }
+                } catch (error) {
+                    return {
+                        success: false,
+                        error: `Script execution error: ${error.message}`
+                    }
                 }
-                el.click()
             },
             args: [params.element]
         })
-        return `成功点击元素: ${params.element}`
+
+        if (results && results.length > 0 && results[0].result) {
+            const result = results[0].result as any
+            if (result.success) {
+                return `成功点击元素: ${params.element} (${result.elementInfo.tagName}: "${result.elementInfo.text}")`
+            } else {
+                return `点击元素失败: ${params.element} - ${result.error}`
+            }
+        } else {
+            return `点击元素失败: ${params.element} - 脚本执行未返回结果，可能是权限问题或脚本错误`
+        }
     } catch (error) {
         console.error(`Failed to click element ${params.element} in tab ${params.tabId}:`, error)
-        throw error
+        return `点击元素失败: ${params.element} - ${(error as Error).message}`
     }
 }
 
