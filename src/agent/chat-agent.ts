@@ -6,7 +6,7 @@
 import type {AgentConfig, Message, ModelConfig} from './types'
 import {buildSystemPrompt} from '../config/prompts'
 import {ModelClient} from './model'
-import {doAction} from './actions'
+import {type ChatStepResult, doAction} from './actions'
 import {type TabInfo} from './handler'
 import {getAllTabsInfo} from './handler/tab'
 // Import handlers to register them
@@ -24,12 +24,6 @@ interface ChatMessage extends Message {
 interface ChatAgentConfig extends AgentConfig {
     maxSteps?: number
     enableThinking?: boolean
-}
-
-// 执行步骤结果
-interface ChatStepResult {
-    finished: boolean
-    message: string
 }
 
 export class ChatBrowserAgent {
@@ -201,18 +195,8 @@ export class ChatBrowserAgent {
 
         this.onAction?.({action})
 
-        try {
-            const resultMessage = doAction(action)
-            return {
-                finished: false,
-                message: resultMessage
-            }
-        } catch (error) {
-            return {
-                finished: true,
-                message: `执行操作失败: ${(error as Error).message}`
-            }
-        }
+        // doAction now returns ChatStepResult directly
+        return await doAction(action)
     }
 
 

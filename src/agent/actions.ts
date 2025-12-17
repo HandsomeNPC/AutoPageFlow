@@ -5,6 +5,12 @@ import {closeTab, getTabHTML, navigateToUrl, newTab, switchToTab} from './handle
 import {clickElement, inputText} from './handler/interaction'
 import {finish} from './handler/system'
 
+// Chat step result interface
+export interface ChatStepResult {
+    finished: boolean
+    message: string
+}
+
 // Define action handler type
 type ActionHandler = (params: Record<string, string>) => Promise<string>
 
@@ -28,9 +34,9 @@ const ACTION_HANDLERS: Record<string, ActionHandler> = {
 /**
  * Execute an action from action string
  * @param actionString - The action string in format: do(action="ActionName", param1="value1", param2="value2")
- * @returns Result message string
+ * @returns Chat step result with finished status and message
  */
-export async function doAction(actionString: string): Promise<string> {
+export async function doAction(actionString: string): Promise<ChatStepResult> {
     try {
         // Parse the action string
         const {action, params} = parseActionString(actionString)
@@ -42,11 +48,22 @@ export async function doAction(actionString: string): Promise<string> {
         }
 
         // Execute the action
-        return await handler(params)
+        const resultMessage = await handler(params)
+
+        // Check if the action is Finish or should finish
+        const finished = action === 'Finish'
+
+        return {
+            finished,
+            message: resultMessage
+        }
 
     } catch (error) {
         console.error('Action execution failed:', error)
-        throw error
+        return {
+            finished: true,
+            message: `执行操作失败: ${(error as Error).message}`
+        }
     }
 }
 
