@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "AutoPageFlow",
+  "description": "Chrome extension with sidebar that controls browser using CDP.",
+  "version": "1.0",
+  "minimum_chrome_version": "114",
+  "permissions": [
+    "debugger",
+    "tabs",
+    "sidePanel",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "service-worker.js"
+  },
+  "action": {
+    "default_title": "AutoPageFlow"
+  },
+  "side_panel": {
+    "default_path": "index.html"
+  }
+}
