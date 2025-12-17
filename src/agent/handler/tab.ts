@@ -48,7 +48,14 @@ export async function newTab(params: { url?: string }): Promise<string> {
  * @param params.url - 要导航的URL
  * @returns 操作结果消息
  */
-export async function navigateToUrl(params: { tabId: string; url: string }): Promise<string> {
+export async function navigateToUrl(params: { tabId?: string; url?: string }): Promise<string> {
+    if (!params.tabId || !params.url) {
+        const missingParams = []
+        if (!params.tabId) missingParams.push('tabId')
+        if (!params.url) missingParams.push('url')
+        return `错误：Tab_Navigate 操作缺少必要参数：${missingParams.join(', ')}。请提供完整的参数：tabId（标签页ID）和 url（要导航的URL）`
+    }
+
     try {
         await chrome.tabs.update(parseInt(params.tabId), {url: params.url})
         return `标签页 ${params.tabId} 成功导航到: ${params.url}`
@@ -64,7 +71,11 @@ export async function navigateToUrl(params: { tabId: string; url: string }): Pro
  * @param params.tabId - 标签页ID
  * @returns 操作结果消息
  */
-export async function closeTab(params: { tabId: string }): Promise<string> {
+export async function closeTab(params: { tabId?: string }): Promise<string> {
+    if (!params.tabId) {
+        return `错误：Tab_Close 操作缺少必要参数：tabId。请提供完整的参数：tabId（要关闭的标签页ID）`
+    }
+
     try {
         await chrome.tabs.remove(parseInt(params.tabId))
         return `成功关闭标签页 ${params.tabId}`
@@ -80,7 +91,11 @@ export async function closeTab(params: { tabId: string }): Promise<string> {
  * @param params.tabId - 标签页ID
  * @returns 操作结果消息
  */
-export async function switchToTab(params: { tabId: string }): Promise<string> {
+export async function switchToTab(params: { tabId?: string }): Promise<string> {
+    if (!params.tabId) {
+        return `错误：Tab_Switch 操作缺少必要参数：tabId。请提供完整的参数：tabId（要切换到的标签页ID）`
+    }
+
     try {
         // 先激活标签页
         await chrome.tabs.update(parseInt(params.tabId), {active: true})
@@ -103,7 +118,11 @@ export async function switchToTab(params: { tabId: string }): Promise<string> {
  * @param params.tabId - 标签页ID
  * @returns 操作结果消息
  */
-export async function getTabHTML(params: { tabId: string }): Promise<string> {
+export async function getTabHTML(params: { tabId?: string }): Promise<string> {
+    if (!params.tabId) {
+        return `错误：Tab_GetHTML 操作缺少必要参数：tabId。请提供完整的参数：tabId（要获取HTML的标签页ID）`
+    }
+
     try {
         // 使用脚本执行来获取HTML
         const results = await chrome.scripting.executeScript({

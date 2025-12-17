@@ -5,10 +5,18 @@
  * @param params.element - 元素选择器
  * @returns 操作结果消息
  */
-export async function clickElement(params: { tabId: string; element: string }): Promise<string> {
+export async function clickElement(params: { tabId?: string; element?: string }): Promise<string> {
+    const missingParams = []
+    if (!params.tabId) missingParams.push('tabId')
+    if (!params.element) missingParams.push('element')
+
+    if (missingParams.length > 0) {
+        return `错误：Interaction_Click 操作缺少必要参数：${missingParams.join(', ')}。请提供完整的参数：tabId（标签页ID）和 element（要点击的元素选择器）`
+    }
+
     try {
         await chrome.scripting.executeScript({
-            target: {tabId: parseInt(params.tabId)},
+            target: {tabId: parseInt(params.tabId!)},
             func: (selector: string) => {
                 const el = document.querySelector(selector) as HTMLElement
                 if (!el) {
@@ -33,10 +41,19 @@ export async function clickElement(params: { tabId: string; element: string }): 
  * @param params.text - 要输入的文本
  * @returns 操作结果消息
  */
-export async function inputText(params: { tabId: string; element: string; text: string }): Promise<string> {
+export async function inputText(params: { tabId?: string; element?: string; text?: string }): Promise<string> {
+    const missingParams = []
+    if (!params.tabId) missingParams.push('tabId')
+    if (!params.element) missingParams.push('element')
+    if (!params.text) missingParams.push('text')
+
+    if (missingParams.length > 0) {
+        return `错误：Interaction_InputText 操作缺少必要参数：${missingParams.join(', ')}。请提供完整的参数：tabId（标签页ID）、element（元素选择器）和 text（要输入的文本）`
+    }
+
     try {
         await chrome.scripting.executeScript({
-            target: {tabId: parseInt(params.tabId)},
+            target: {tabId: parseInt(params.tabId!)},
             func: (selector: string, textContent: string) => {
                 const el = document.querySelector(selector) as HTMLInputElement | HTMLTextAreaElement
                 if (!el) {
