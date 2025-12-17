@@ -7,28 +7,8 @@ import type {ActionHandler} from './base-handler'
 import {BackHandler, ForwardHandler, NavigateHandler, RefreshHandler} from './navigation-handler'
 import {TabHandler} from './tab-handler'
 
-import {
-    ClearHandler,
-    ClickHandler,
-    DoubleClickHandler,
-    FocusHandler,
-    HoverHandler,
-    KeyPressHandler,
-    RightClickHandler,
-    ScrollHandler,
-    SelectOptionHandler,
-    TypeHandler
-} from './interaction-handler'
-
-import {
-    ExecuteScriptHandler,
-    GetAttributeHandler,
-    GetHTMLHandler,
-    GetPageInfoHandler,
-    GetTextHandler
-} from './data-handler'
-
-import {ScreenshotHandler, WaitForElementHandler, WaitForNavigationHandler, WaitHandler} from './control-handler'
+// Note: Control handlers are temporarily disabled
+// import {WaitHandler, ScreenshotHandler} from './control-handler'
 
 export class HandlerRegistry {
     private handlers = new Map<string, ActionHandler>()
@@ -76,37 +56,24 @@ export class HandlerRegistry {
      * Register all default handlers
      */
     private registerDefaultHandlers(): void {
-        // Navigation handlers
+        // Navigation handlers - updated for new system
         this.register(new NavigateHandler())
         this.register(new BackHandler())
         this.register(new ForwardHandler())
         this.register(new RefreshHandler())
         this.register(new TabHandler())
 
-        // Interaction handlers
-        this.register(new ClickHandler())
-        this.register(new DoubleClickHandler())
-        this.register(new RightClickHandler())
-        this.register(new HoverHandler())
-        this.register(new TypeHandler())
-        this.register(new KeyPressHandler())
-        this.register(new ScrollHandler())
-        this.register(new FocusHandler())
-        this.register(new ClearHandler())
-        this.register(new SelectOptionHandler())
+        // Note: Control handlers are temporarily disabled
+        // this.register(new WaitHandler())
+        // this.register(new ScreenshotHandler())
 
-        // Data handlers
-        this.register(new GetHTMLHandler())
-        this.register(new GetTextHandler())
-        this.register(new GetAttributeHandler())
-        this.register(new ExecuteScriptHandler())
-        this.register(new GetPageInfoHandler())
-
-        // Control handlers
-        this.register(new WaitHandler())
-        this.register(new WaitForElementHandler())
-        this.register(new WaitForNavigationHandler())
-        this.register(new ScreenshotHandler())
+        // Note: The following handlers are temporarily disabled
+        // as they need to be updated to work with the new CDP utility functions:
+        // - ClickHandler, DoubleClickHandler, RightClickHandler, HoverHandler
+        // - TypeHandler, KeyPressHandler, ScrollHandler, FocusHandler, ClearHandler
+        // - SelectOptionHandler, GetHTMLHandler, GetTextHandler, GetAttributeHandler
+        // - ExecuteScriptHandler, GetPageInfoHandler
+        // - WaitForElementHandler, WaitForNavigationHandler
     }
 
     /**
