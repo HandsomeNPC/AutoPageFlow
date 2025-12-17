@@ -1,106 +1,70 @@
-import type {ActionHandler, ActionResult, TabInfo} from './index'
-import {closeTab, createNewTab, getAllTabs, switchToTab} from './chrome-api'
+import type {TabInfo} from './index'
 
 /**
- * Tab action handler - manages tab operations
+ * 获取所有标签页信息
  */
-export class TabHandler implements ActionHandler {
-    readonly name = 'Tab'
+export async function getAllTabsInfo(): Promise<TabInfo[]> {
+    try {
+        // 直接使用 Chrome API 获取所有标签页
+        const tabs = await chrome.tabs.query({})
 
-    validate(action: Record<string, any>): true | string {
-        const {action: tabAction} = action
-
-        if (!tabAction) {
-            return 'Tab action parameter is required'
-        }
-
-        const validActions = ['NewTab', 'CloseTab', 'SwitchTab', 'GetTabs']
-        if (!validActions.includes(tabAction)) {
-            return `Invalid tab action: ${tabAction}. Valid actions: ${validActions.join(', ')}`
-        }
-
-        if (tabAction === 'SwitchTab' || tabAction === 'CloseTab') {
-            if (!action.tabId && tabAction !== 'CloseTab') {
-                return 'tabId is required for SwitchTab action'
-            }
-        }
-
-        return true
+        return tabs.map(tab => ({
+            id: tab.id!,
+            title: tab.title || 'Untitled',
+            url: tab.url || '',
+            active: tab.active,
+            windowId: tab.windowId,
+            index: tab.index
+        }))
+    } catch (error) {
+        console.error('Failed to get all tabs:', error)
+        return []
     }
+}
 
-    async execute(tabId: number, action: Record<string, any>, context?: {
-        tabInfo?: TabInfo[]
-    }): Promise<ActionResult> {
-        try {
-            const {action: tabAction, url, tabId: targetTabId} = action
+/**
+ * 创建新标签页
+ */
+export async function createNewTab(url?: string): Promise<number> {
+    try {
+        const tab = await chrome.tabs.create({
+            url: url || undefined,
+            active: true
+        })
+        return tab.id!
+    } catch (error) {
+        console.error('Failed to create new tab:', error)
+        throw error
+    }
+}
 
-            switch (tabAction) {
-                case 'NewTab':
-                    const newTabId = await createNewTab(url)
-                    return {
-                        success: true,
-                        shouldFinish: false,
-                        message: `Created new tab${url ? ` with URL ${url}` : ''}`,
-                        data: {tabId: newTabId}
-                    }
+/**
+ * 导航到指定URL
+ */
+export async function navigateToUrl(tabId: number, url: string): Promise<void> {
+    try {
+        await chrome.tabs.update(tabId, {url})
+    } catch (error) {
+        console.error(`Failed to navigate tab ${tabId} to ${url}:`, error)
+        throw error
+    }
+}
 
-                case 'CloseTab':
-                    const tabToClose = targetTabId || tabId
-                    await closeTab(tabToClose)
-                    return {
-                        success: true,
-                        shouldFinish: false,
-                        message: `Closed tab ${tabToClose}`
-                    }
+/**
+ * 切换到指定标签页
+ */
+export async function switchToTabById(tabId: number): Promise<void> {
+    try {
+        // 先激活标签页
+        await chrome.tabs.update(tabId, {active: true})
 
-                case 'SwitchTab':
-                    if (!targetTabId) {
-                        return {
-                            success: false,
-                            shouldFinish: false,
-                            message: 'tabId is required for SwitchTab action'
-                        }
-                    }
-                    await switchToTab(targetTabId)
-                    return {
-                        success: true,
-                        shouldFinish: false,
-                        message: `Switched to tab ${targetTabId}`
-                    }
-
-                case 'GetTabs':
-                    let tabs: TabInfo[]
-
-                    if (context?.tabInfo) {
-                        tabs = context.tabInfo
-                    } else {
-                        tabs = await getAllTabs()
-                    }
-
-                    const tabList = tabs.map(tab =>
-                        `Tab ${tab.id}: ${tab.title || 'Untitled'} (${tab.url}) - Active: ${tab.active}`
-                    ).join('\n')
-
-                    return {
-                        success: true,
-                        shouldFinish: false,
-                        message: `Found ${tabs.length} tabs:\n${tabList}`,
-                        data: {tabs}
-                    }
-
-                default:
-                    return {
-                        success: false,
-                        shouldFinish: false,
-                        message: `Unknown tab action: ${tabAction}`
-                    }
-            }
-        } catch (error) {
-            return {
-                success: false,
-                shouldFinish: false,
-                message: `Failed to execute tab action ${action.action}: ${(error as Error).message}`
-            }
+        // 然后切换到该标签页所在的窗口
+        const tab = await chrome.tabs.get(tabId)
+        if (tab.windowId) {
+            await chrome.windows.update(tab.windowId, {focused: true})
         }
+    } catch (error) {
+        console.error(`Failed to switch to tab ${tabId}:`, error)
+        throw error
     }
 }

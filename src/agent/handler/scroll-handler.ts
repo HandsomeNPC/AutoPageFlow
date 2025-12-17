@@ -1,5 +1,6 @@
 import type {ActionHandler, ActionResult} from './index'
-import {createSelectorHelpers, executeScript, wait} from './chrome-api'
+import {createSelectorHelpers, executeScript} from './chrome-api'
+import {wait} from './wait'
 
 /**
  * Scroll action handler - scrolls the page or specific elements

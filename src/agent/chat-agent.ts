@@ -3,11 +3,11 @@
  * Inspired by Open-AutoGLM's conversational interface
  */
 
-import type {AgentConfig, Message, ModelConfig, StepResult} from './types'
+import type {AgentConfig, Message, ModelConfig} from './types'
 import {buildSystemPrompt} from '../config/prompts'
 import {ModelClient} from './model'
-import {ActionExecutor} from './action-executor'
 import {type TabInfo} from './handler'
+import {getAllTabsInfo} from './handler/tab-handler'
 // Import handlers to register them
 import './handler/handler-registry'
 
@@ -33,7 +33,6 @@ interface ChatStepResult {
 
 export class ChatBrowserAgent {
     private modelClient: ModelClient
-    private actionExecutor: ActionExecutor
     private config: ChatAgentConfig
 
     private context: ChatMessage[] = []
@@ -73,8 +72,6 @@ export class ChatBrowserAgent {
         this.onStepComplete = onStepComplete
         this.onTaskComplete = onTaskComplete
         this.onError = onError
-
-        this.actionExecutor = new ActionExecutor()
     }
 
     /**
@@ -199,10 +196,11 @@ export class ChatBrowserAgent {
         this.onAction?.({action})
 
         try {
-            const actionResult = await this.executeAction({action})
+            // TODO: 临时实现，等待新的 doAction 实现
+            // const actionResult = await this.executeAction({action})
             return {
-                finished: actionResult.finished,
-                message: actionResult.message
+                finished: false,
+                message: `动作执行功能待实现: ${action}`
             }
         } catch (error) {
             return {
@@ -212,50 +210,13 @@ export class ChatBrowserAgent {
         }
     }
 
-    /**
-     * 切换到指定标签页
-     */
-    async switchToTab(tabId: number): Promise<void> {
-        await this.actionExecutor.switchToTab(tabId)
-        // 刷新标签页信息
-        this.tabInfo = await this.actionExecutor.getAllTabs()
-    }
-
-    /**
-     * 执行具体动作
-     */
-    private async executeAction(action: Record<string, any>): Promise<StepResult> {
-        try {
-            // 执行动作，传入标签页上下文
-            const result = await this.actionExecutor.execute(action, {tabInfo: this.tabInfo})
-
-            // 如果是标签页相关动作，刷新标签页信息
-            if (action.action === 'Tab' && ['NewTab', 'CloseTab', 'SwitchTab'].includes(action.tabAction)) {
-                this.tabInfo = await this.actionExecutor.getAllTabs()
-            }
-
-            return {
-                success: result.success,
-                finished: result.finished,
-                message: result.message,
-                action
-            }
-        } catch (error) {
-            return {
-                success: false,
-                finished: false,
-                message: `执行失败: ${(error as Error).message}`,
-                action
-            }
-        }
-    }
 
     /**
      * 构建用户消息并添加到上下文
      */
     private async buildAndAddUserMessage(userInput?: string): Promise<void> {
         // 获取所有标签页信息
-        this.tabInfo = await this.actionExecutor.getAllTabs()
+        this.tabInfo = await getAllTabsInfo()
         const tabsInfo = this.tabInfo.map(tab =>
             `Tab ${tab.id}: ${tab.title || 'Untitled'} (${tab.url}) - Active: ${tab.active}`
         ).join('\n')

@@ -1,5 +1,6 @@
 import type {ActionHandler, ActionResult} from './index'
-import {wait, waitForElement} from './chrome-api'
+import {wait} from './wait'
+import {waitForElement} from './chrome-api'
 
 /**
  * Wait action handler - waits for a specified duration
