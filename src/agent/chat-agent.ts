@@ -6,7 +6,7 @@
 import type {AgentConfig, Message, ModelConfig, StepResult} from './types'
 import {buildSystemPrompt} from '../config/prompts'
 import {ModelClient} from './model'
-import {getPageInfo} from './cdp'
+import {getCurrentTab} from './cdp'
 import {parseAction} from './actions'
 import {ActionExecutor} from './action-executor'
 import {type TabInfo} from './handler'
@@ -160,7 +160,11 @@ export class ChatBrowserAgent {
 
             if (this.config.autoScreenshot && !isFirstStep) {
                 try {
-                    pageInfo = await getPageInfo()
+                    const currentTab = await getCurrentTab()
+                    pageInfo = {
+                        title: currentTab.title || '未知',
+                        url: currentTab.url || '未知'
+                    }
                     screenshot = await this.captureScreenshot()
                     this.onScreenshot?.(screenshot)
                 } catch (error) {

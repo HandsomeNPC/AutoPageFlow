@@ -29,7 +29,6 @@ export class ActionExecutor {
      */
     async setCurrentTab(tabId: number): Promise<void> {
         this.currentTabId = tabId
-        await CDP.attachDebugger(tabId)
     }
 
     /**
@@ -59,7 +58,6 @@ export class ActionExecutor {
         // Ensure we have a current tab
         if (!this.currentTabId) {
             this.currentTabId = await CDP.getActiveTabId()
-            await CDP.attachDebugger(this.currentTabId)
         }
 
         const actionName = action.action
@@ -152,9 +150,6 @@ export class ActionExecutor {
      * Cleanup resources
      */
     async cleanup(): Promise<void> {
-        if (this.currentTabId) {
-            await CDP.detachDebugger(this.currentTabId)
-            this.currentTabId = null
-        }
+        this.currentTabId = null
     }
 }

@@ -37,11 +37,6 @@ export interface StepResult {
     message?: string
 }
 
-export interface PageInfo {
-    url: string
-    title: string
-    html: string
-}
 
 export interface Message {
     role: 'system' | 'user' | 'assistant'

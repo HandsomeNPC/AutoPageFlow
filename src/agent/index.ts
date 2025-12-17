@@ -4,7 +4,7 @@
 
 import type {AgentConfig, Message, ModelConfig, StepResult} from './types'
 import {MessageBuilder, ModelClient} from './model'
-import {CDPActionHandler, getPageInfo} from './cdp'
+import {CDPActionHandler, queryTabs} from './cdp'
 import {finishAction, parseAction} from './actions'
 // import {prompts} from '../config/prompts' // Not used in current chat mode
 
@@ -125,7 +125,9 @@ export class BrowserAgent {
         this.callbacks.onStepStart?.(this.stepCount)
 
         // Get current page state
-        const pageInfo = await getPageInfo()
+        const tabs = await queryTabs({active: true, currentWindow: true})
+        const currentTab = tabs[0]
+        if (!currentTab) throw new Error('No active tab found')
 
         // Build messages
         if (isFirst) {
@@ -134,18 +136,18 @@ export class BrowserAgent {
             )
 
             const pageInfoStr = MessageBuilder.buildPageInfo(
-                pageInfo.url,
-                pageInfo.title,
-                pageInfo.html
+                currentTab.url || '',
+                currentTab.title || '',
+                '' // HTML content removed as we're using queryTabs
             )
             const textContent = `${userPrompt}\n\n** Page Info **\n${pageInfoStr}`
 
             this.context.push(MessageBuilder.createUserMessage(textContent))
         } else {
             const pageInfoStr = MessageBuilder.buildPageInfo(
-                pageInfo.url,
-                pageInfo.title,
-                pageInfo.html
+                currentTab.url || '',
+                currentTab.title || '',
+                '' // HTML content removed as we're using queryTabs
             )
             const textContent = `** Page Info **\n${pageInfoStr}`
 

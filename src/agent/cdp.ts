@@ -3,54 +3,16 @@
  * All functions are standalone utilities, no classes or instances
  */
 
-import type {PageInfo} from './types'
-
-// ==================== Debugger Management ====================
-
 /**
- * Attach debugger to specific tab
- */
-export async function attachDebugger(tabId: number): Promise<boolean> {
-  try {
-    await chrome.debugger.attach({tabId}, '1.3')
-    return true
-  } catch (e) {
-    console.error('Attach failed:', e)
-    return false
-  }
-}
-
-/**
- * Detach debugger from specific tab
- */
-export async function detachDebugger(tabId: number): Promise<void> {
-  try {
-    await chrome.debugger.detach({tabId})
-  } catch (e) {
-    // Ignore detach errors
-  }
-}
-
-/**
- * Check if debugger is attached to tab
- */
-export async function isDebuggerAttached(tabId: number): Promise<boolean> {
-  try {
-    const targets = await chrome.debugger.getTargets()
-    return targets.some(target => target.tabId === tabId && target.attached)
-  } catch (e) {
-    return false
-  }
-}
-
-/**
- * Send CDP command to specific tab
+ * Send CDP command to specific tab with automatic attach/detach
+ * Each command attaches debugger before sending and detaches after completion
  */
 export async function sendCommand(tabId: number, method: string, params: Record<string, any> = {}): Promise<any> {
-  if (!await isDebuggerAttached(tabId)) {
-    await attachDebugger(tabId)
-  }
-  return await chrome.debugger.sendCommand({tabId}, method, params)
+  await chrome.debugger.attach({tabId}, '1.3')
+  const result = await chrome.debugger.sendCommand({tabId}, method, params)
+  chrome.debugger.detach({tabId}).catch(() => {
+  }) // Ignore detach errors
+  return result
 }
 
 // ==================== Tab Management ====================
@@ -159,17 +121,38 @@ export async function captureScreenshot(tabId: number, format: 'png' | 'jpeg' = 
 // ==================== Legacy Functions for Compatibility ====================
 
 /**
- * Get current page info (URL, title, HTML) - Legacy function
+ * Query all tabs in the browser using Chrome tabs API
+ * Returns native Chrome Tab[] array
  */
-export async function getPageInfo(): Promise<PageInfo> {
-  const tabId = await getActiveTabId()
-  await attachDebugger(tabId)
-  const html = await evaluateScript(tabId, 'document.documentElement.outerHTML')
-  const [tab] = await chrome.tabs.query({active: true, currentWindow: true})
+export async function queryTabs(queryInfo?: chrome.tabs.QueryInfo): Promise<chrome.tabs.Tab[]> {
+  return await chrome.tabs.query(queryInfo || {})
+}
 
-  return {
-    url: tab?.url || '',
-    title: tab?.title || '',
-    html: html || ''
-  }
+/**
+ * Get current active tab information
+ * Convenience function that returns only the active tab
+ */
+export async function getCurrentTab(): Promise<chrome.tabs.Tab> {
+  const tabs = await chrome.tabs.query({active: true, currentWindow: true})
+  if (!tabs[0]) throw new Error('No active tab found')
+  return tabs[0]
+}
+
+/**
+ * Get all tabs with formatted information for logging
+ * Returns human-readable tab information
+ */
+export async function getTabInfoList(): Promise<string> {
+  const tabs = await queryTabs()
+
+  let result = `Found ${tabs.length} tabs:\n`
+  tabs.forEach((tab, index) => {
+    const active = tab.active ? ' [ACTIVE]' : ''
+    result += `${index + 1}. ${tab.title || 'Untitled'}${active}\n`
+    result += `   URL: ${tab.url || 'N/A'}\n`
+    result += `   ID: ${tab.id}\n`
+    result += `   Window: ${tab.windowId}\n\n`
+  })
+
+  return result
 }

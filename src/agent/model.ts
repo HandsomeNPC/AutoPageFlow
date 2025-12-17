@@ -142,7 +142,7 @@ export class MessageBuilder {
         return {role: 'assistant', content}
     }
 
-    static buildPageInfo(url: string, title: string, html: string): string {
+    static buildPageInfo(url: string, title: string, html: string = ''): string {
         return JSON.stringify({
             current_url: url,
             page_title: title,
