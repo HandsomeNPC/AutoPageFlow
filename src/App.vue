@@ -1,44 +1,61 @@
 <script setup lang="ts">
-import {reactive, ref} from 'vue'
-import {BrowserAgent} from './agent'
-import type {ModelConfig, StepResult} from './agent/types'
+import {ref} from 'vue'
+import ChatInterface from './components/ChatInterface.vue'
+import {ChatBrowserAgent} from './agent/chat-agent'
+import type {ModelConfig} from './agent/types'
 
-// State
-const task = ref('')
+// 状态管理
 const apiKey = ref('')
 const baseUrl = ref('https://api.openai.com/v1')
 const modelName = ref('gpt-4')
-const isRunning = ref(false)
-const logs = reactive<Array<{ type: string; content: string; time: string }>>([]
-)
-const currentStep = ref(0)
-const result = ref('')
+const isConfigured = ref(false)
+const showConfig = ref(true)
+let currentAgent: ChatBrowserAgent | null = null
+let currentAssistantMessage: any = null
 
-let agent: BrowserAgent | null = null
+// ChatInterface 组件引用
+const chatInterfaceRef = ref<InstanceType<typeof ChatInterface>>()
 
-// Add log entry
-function addLog(type: string, content: string) {
-  const time = new Date().toLocaleTimeString()
-  logs.push({type, content, time})
-  // Keep last 100 logs
-  if (logs.length > 100) logs.shift()
+// 检查配置
+function checkConfiguration() {
+  isConfigured.value = !!(apiKey.value.trim() && baseUrl.value.trim() && modelName.value.trim())
+  if (isConfigured.value) {
+    showConfig.value = false
+    // 保存配置到本地存储
+    saveConfiguration()
+  }
 }
 
-// Start task
-async function startTask() {
-  if (!task.value.trim()) {
-    alert('请输入任务描述')
-    return
-  }
-  if (!apiKey.value.trim()) {
-    alert('请输入 API Key')
-    return
-  }
+// 保存配置到本地存储
+function saveConfiguration() {
+  localStorage.setItem('autopageflow-config', JSON.stringify({
+    apiKey: apiKey.value,
+    baseUrl: baseUrl.value,
+    modelName: modelName.value
+  }))
+}
 
-  isRunning.value = true
-  logs.length = 0
-  currentStep.value = 0
-  result.value = ''
+// 从本地存储加载配置
+function loadConfiguration() {
+  try {
+    const config = localStorage.getItem('autopageflow-config')
+    if (config) {
+      const parsed = JSON.parse(config)
+      apiKey.value = parsed.apiKey || ''
+      baseUrl.value = parsed.baseUrl || 'https://api.openai.com/v1'
+      modelName.value = parsed.modelName || 'gpt-4'
+      checkConfiguration()
+    }
+  } catch (error) {
+    console.warn('Failed to load configuration:', error)
+  }
+}
+
+// 创建Agent实例
+function createAgent(): ChatBrowserAgent {
+  if (currentAgent) {
+    currentAgent.stop()
+  }
 
   const modelConfig: Partial<ModelConfig> = {
     baseUrl: baseUrl.value,
@@ -46,335 +63,429 @@ async function startTask() {
     modelName: modelName.value
   }
 
-  agent = new BrowserAgent(modelConfig, {}, {
-    onStepStart: (step) => {
-      currentStep.value = step
-      addLog('step', `步骤 ${step} 开始`)
+  currentAgent = new ChatBrowserAgent(modelConfig, {}, {
+    onThinking: (thinking: string) => {
+      if (currentAssistantMessage && chatInterfaceRef.value) {
+        // 更新思考过程到当前助手消息
+        chatInterfaceRef.value.addThinking(currentAssistantMessage.id, thinking)
+      }
     },
-    onThinking: (thinking) => {
-      addLog('think', thinking)
+    onAction: (action: Record<string, any>) => {
+      if (currentAssistantMessage && chatInterfaceRef.value) {
+        // 更新操作状态到当前助手消息
+        chatInterfaceRef.value.updateMessageStatus(currentAssistantMessage.id, 'pending', action)
+      }
     },
-    onAction: (action) => {
-      addLog('action', JSON.stringify(action, null, 2))
+    onStepComplete: (result) => {
+      if (currentAssistantMessage && chatInterfaceRef.value) {
+        chatInterfaceRef.value.updateMessageStatus(
+            currentAssistantMessage.id,
+            result.success ? 'success' : 'error',
+            result.action
+        )
+      }
     },
-    onStepComplete: (stepResult: StepResult) => {
-      addLog('result', stepResult.message || '步骤完成')
+    onTaskComplete: (message: string) => {
+      if (chatInterfaceRef.value) {
+        chatInterfaceRef.value.addAssistantResponse(
+            `✅ 任务完成：${message}`,
+            '',
+            {finish: true}
+        )
+      }
+      currentAssistantMessage = null
     },
-    onTaskComplete: (message) => {
-      result.value = message
-      addLog('complete', message)
+    onError: (error: Error) => {
+      if (chatInterfaceRef.value) {
+        chatInterfaceRef.value.addAssistantResponse(
+            `❌ 执行出错：${error.message}`,
+            '',
+            {error: true}
+        )
+      }
+      currentAssistantMessage = null
     },
-    onError: (error) => {
-      addLog('error', error.message)
+    onScreenshot: (screenshot: string) => {
+      console.log('Screenshot captured:', screenshot.length)
+      // 这里可以处理截图，比如显示在对话中
     }
   })
 
+  return currentAgent
+}
+
+// 处理发送消息
+async function handleSendMessage(message: string) {
   try {
-    addLog('info', `开始执行任务: ${task.value}`)
-    const finalResult = await agent.run(task.value)
-    result.value = finalResult
-  } catch (error: any) {
-    result.value = `错误: ${error.message}`
-    addLog('error', error.message)
-  } finally {
-    isRunning.value = false
+    const agent = createAgent()
+    currentAssistantMessage = {
+      id: Date.now().toString() // 临时ID，实际应该由ChatInterface生成
+    }
+
+    // 异步执行任务
+    agent.runTask(message).catch((error) => {
+      console.error('Task execution failed:', error)
+      currentAssistantMessage = null
+    })
+
+  } catch (error) {
+    console.error('Failed to handle message:', error)
+    currentAssistantMessage = null
   }
 }
 
-// Stop task
-function stopTask() {
-  if (agent) {
-    agent.stop()
-    addLog('info', '任务已停止')
-  }
-  isRunning.value = false
+// 重置配置
+function resetConfiguration() {
+  localStorage.removeItem('autopageflow-config')
+  apiKey.value = ''
+  baseUrl.value = 'https://api.openai.com/v1'
+  modelName.value = 'gpt-4'
+  showConfig.value = true
+  isConfigured.value = false
 }
 
-// Get log class
-function getLogClass(type: string) {
-  const classes: Record<string, string> = {
-    'step': 'log-step',
-    'think': 'log-think',
-    'action': 'log-action',
-    'result': 'log-result',
-    'complete': 'log-complete',
-    'error': 'log-error',
-    'info': 'log-info'
-  }
-  return classes[type] || ''
-}
+// 页面加载时检查配置
+loadConfiguration()
 </script>
 
 <template>
-  <div class="container">
-    <h1>AutoPageFlow</h1>
-
-    <!-- 配置区域 -->
-    <div class="config-section">
-      <div class="form-group">
-        <label>API Base URL</label>
-        <input v-model="baseUrl" type="text" placeholder="https://api.openai.com/v1"/>
-      </div>
-      <div class="form-group">
-        <label>API Key</label>
-        <input v-model="apiKey" type="password" placeholder="sk-..."/>
-      </div>
-      <div class="form-group">
-        <label>Model</label>
-        <input v-model="modelName" type="text" placeholder="gpt-4"/>
-      </div>
-    </div>
-
-    <!-- 任务输入 -->
-    <div class="task-section">
-      <div class="form-group">
-        <label>任务描述</label>
-        <textarea
-            v-model="task"
-            placeholder="请描述你想要完成的任务..."
-            rows="3"
-            :disabled="isRunning"
-        ></textarea>
-      </div>
-      <div class="button-group">
-        <button
-            @click="startTask"
-            :disabled="isRunning"
-            class="btn-primary"
-        >
-          {{ isRunning ? '运行中...' : '开始执行' }}
-        </button>
-        <button
-            @click="stopTask"
-            :disabled="!isRunning"
-            class="btn-danger"
-        >
-          停止
-        </button>
-      </div>
-    </div>
-
-    <!-- 状态显示 -->
-    <div class="status-section" v-if="currentStep > 0">
-      <div class="status-item">
-        <span class="label">当前步骤:</span>
-        <span class="value">{{ currentStep }}</span>
-      </div>
-      <div class="status-item" v-if="result">
-        <span class="label">结果:</span>
-        <span class="value">{{ result }}</span>
-      </div>
-    </div>
-
-    <!-- 日志区域 -->
-    <div class="log-section">
-      <h3>执行日志</h3>
-      <div class="log-container">
-        <div
-            v-for="(log, index) in logs"
-            :key="index"
-            :class="['log-item', getLogClass(log.type)]"
-        >
-          <span class="log-time">{{ log.time }}</span>
-          <span class="log-type">[{{ log.type }}]</span>
-          <pre class="log-content">{{ log.content }}</pre>
+  <div class="app-container">
+    <!-- 配置界面 -->
+    <div v-if="showConfig" class="config-overlay">
+      <div class="config-modal">
+        <div class="config-header">
+          <h2>🤖 AutoPageFlow 网页助手</h2>
+          <p>请先配置您的AI模型设置</p>
         </div>
-        <div v-if="logs.length === 0" class="log-empty">
-          暂无日志
+
+        <div class="config-form">
+          <div class="form-group">
+            <label>API Base URL</label>
+            <input
+                v-model="baseUrl"
+                type="text"
+                placeholder="https://api.openai.com/v1"
+                @input="checkConfiguration"
+            />
+            <div class="help-text">
+              OpenAI API地址或兼容的API地址
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>API Key</label>
+            <input
+                v-model="apiKey"
+                type="password"
+                placeholder="sk-..."
+                @input="checkConfiguration"
+            />
+            <div class="help-text">
+              您的API密钥，将安全保存在本地
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>模型名称</label>
+            <input
+                v-model="modelName"
+                type="text"
+                placeholder="gpt-4"
+                @input="checkConfiguration"
+            />
+            <div class="help-text">
+              支持的模型：gpt-4, gpt-3.5-turbo, claude-3-sonnet 等
+            </div>
+          </div>
+
+          <div class="config-actions">
+            <button
+                @click="checkConfiguration"
+                :disabled="!isConfigured"
+                class="btn-primary"
+            >
+              开始使用
+            </button>
+          </div>
         </div>
+
+        <div class="config-footer">
+          <div class="feature-list">
+            <div class="feature-item">
+              <span class="feature-icon">💬</span>
+              <span>自然语言对话</span>
+            </div>
+            <div class="feature-item">
+              <span class="feature-icon">🎯</span>
+              <span>智能意图识别</span>
+            </div>
+            <div class="feature-item">
+              <span class="feature-icon">🔧</span>
+              <span>自动化网页操作</span>
+            </div>
+            <div class="feature-item">
+              <span class="feature-icon">📸</span>
+              <span>实时页面分析</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 主界面 -->
+    <div v-else class="main-container">
+      <!-- 顶部栏 -->
+      <div class="header">
+        <div class="header-left">
+          <h1>🤖 AutoPageFlow</h1>
+          <div class="status-indicator" :class="{ active: currentAgent?.isActive() }">
+            <div class="status-dot"></div>
+            <span>{{ currentAgent?.isActive() ? '运行中' : '就绪' }}</span>
+          </div>
+        </div>
+        <div class="header-right">
+          <button @click="showConfig = true" class="btn-config">
+            ⚙️ 配置
+          </button>
+          <button @click="resetConfiguration" class="btn-reset">
+            🔄 重置
+          </button>
+        </div>
+      </div>
+
+      <!-- 对话界面 -->
+      <div class="chat-container">
+        <ChatInterface ref="chatInterfaceRef" @send-message="handleSendMessage"/>
       </div>
     </div>
   </div>
 </template>
 
 <style scoped>
-.container {
-  padding: 16px;
-  max-width: 100%;
+.app-container {
+  height: 100vh;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
-h1 {
-  font-size: 20px;
-  margin: 0 0 16px 0;
+/* 配置界面样式 */
+.config-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.config-modal {
+  background: white;
+  border-radius: 16px;
+  padding: 32px;
+  max-width: 480px;
+  width: 90%;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+}
+
+.config-header {
+  text-align: center;
+  margin-bottom: 32px;
+}
+
+.config-header h2 {
+  margin: 0 0 8px 0;
+  font-size: 24px;
   color: #333;
 }
 
-h3 {
-  font-size: 14px;
-  margin: 0 0 8px 0;
+.config-header p {
+  margin: 0;
   color: #666;
+  font-size: 14px;
 }
 
-.config-section,
-.task-section,
-.status-section,
-.log-section {
-  margin-bottom: 16px;
+.config-form {
+  margin-bottom: 32px;
 }
 
 .form-group {
-  margin-bottom: 12px;
+  margin-bottom: 20px;
 }
 
 .form-group label {
   display: block;
-  font-size: 12px;
-  font-weight: 500;
-  color: #555;
-  margin-bottom: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #333;
+  margin-bottom: 8px;
 }
 
-.form-group input,
-.form-group textarea {
+.form-group input {
   width: 100%;
-  padding: 8px;
-  border: 1px solid #ddd;
-  border-radius: 4px;
-  font-size: 13px;
+  padding: 12px 16px;
+  border: 2px solid #e1e5e9;
+  border-radius: 8px;
+  font-size: 14px;
+  transition: border-color 0.2s;
   box-sizing: border-box;
 }
 
-.form-group input:focus,
-.form-group textarea:focus {
+.form-group input:focus {
   outline: none;
-  border-color: #4a90d9;
+  border-color: #667eea;
 }
 
-.form-group textarea {
-  resize: vertical;
-  min-height: 60px;
+.form-group input::placeholder {
+  color: #9ca3af;
 }
 
-.button-group {
-  display: flex;
-  gap: 8px;
+.help-text {
+  margin-top: 4px;
+  font-size: 12px;
+  color: #6b7280;
+  line-height: 1.4;
 }
 
-button {
-  padding: 8px 16px;
-  border: none;
-  border-radius: 4px;
-  font-size: 13px;
-  cursor: pointer;
-  transition: opacity 0.2s;
-}
-
-button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+.config-actions {
+  text-align: center;
 }
 
 .btn-primary {
-  background: #4a90d9;
+  background: #667eea;
   color: white;
+  border: none;
+  padding: 12px 32px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s;
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: #3a7fc8;
+  background: #5a67d8;
 }
 
-.btn-danger {
-  background: #e74c3c;
-  color: white;
+.btn-primary:disabled {
+  background: #d1d5db;
+  cursor: not-allowed;
 }
 
-.btn-danger:hover:not(:disabled) {
-  background: #c0392b;
+.config-footer {
+  border-top: 1px solid #e5e7eb;
+  padding-top: 24px;
 }
 
-.status-section {
-  background: #f8f9fa;
-  padding: 12px;
-  border-radius: 4px;
+.feature-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
 }
 
-.status-item {
+.feature-item {
   display: flex;
+  align-items: center;
   gap: 8px;
-  margin-bottom: 4px;
+  font-size: 13px;
+  color: #6b7280;
 }
 
-.status-item:last-child {
-  margin-bottom: 0;
+.feature-icon {
+  font-size: 16px;
 }
 
-.status-item .label {
-  font-weight: 500;
-  color: #666;
+/* 主界面样式 */
+.main-container {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
 }
 
-.status-item .value {
+.header {
+  background: white;
+  border-bottom: 1px solid #e5e7eb;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.header-left h1 {
+  margin: 0;
+  font-size: 18px;
   color: #333;
 }
 
-.log-container {
-  max-height: 300px;
-  overflow-y: auto;
-  background: #1e1e1e;
-  border-radius: 4px;
-  padding: 8px;
+.status-indicator {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #6b7280;
+  padding: 4px 8px;
+  border-radius: 12px;
+  background: #f3f4f6;
 }
 
-.log-item {
-  font-size: 11px;
-  padding: 4px 0;
-  border-bottom: 1px solid #333;
-  color: #ccc;
+.status-indicator.active {
+  background: #dcfce7;
+  color: #16a34a;
 }
 
-.log-item:last-child {
-  border-bottom: none;
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #9ca3af;
 }
 
-.log-time {
-  color: #888;
-  margin-right: 8px;
+.status-indicator.active .status-dot {
+  background: #16a34a;
+  animation: pulse 2s infinite;
 }
 
-.log-type {
-  font-weight: 500;
-  margin-right: 8px;
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
 }
 
-.log-content {
-  margin: 4px 0 0 0;
-  white-space: pre-wrap;
-  word-break: break-all;
-  font-family: 'Monaco', 'Consolas', monospace;
+.header-right {
+  display: flex;
+  gap: 8px;
 }
 
-.log-step .log-type {
-  color: #61afef;
+.btn-config,
+.btn-reset {
+  background: #f3f4f6;
+  border: none;
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background-color 0.2s;
 }
 
-.log-think .log-type {
-  color: #c678dd;
+.btn-config:hover,
+.btn-reset:hover {
+  background: #e5e7eb;
 }
 
-.log-action .log-type {
-  color: #e5c07b;
-}
-
-.log-result .log-type {
-  color: #98c379;
-}
-
-.log-complete .log-type {
-  color: #56b6c2;
-}
-
-.log-error .log-type {
-  color: #e06c75;
-}
-
-.log-info .log-type {
-  color: #abb2bf;
-}
-
-.log-empty {
-  color: #666;
-  text-align: center;
-  padding: 20px;
+.chat-container {
+  flex: 1;
+  overflow: hidden;
 }
 </style>

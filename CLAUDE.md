@@ -4,9 +4,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-AutoPageFlow is a Chrome browser extension that provides intelligent web automation through AI. It uses OpenAI's GPT
-models to understand web pages and perform automated tasks based on natural language descriptions. The extension
-features a sidebar interface and supports Chinese language input.
+AutoPageFlow is a Chrome browser extension that provides intelligent web automation through AI. It features two modes:
+
+1. **Chat Assistant Mode** (v2.0+): A conversational interface inspired by Open-AutoGLM that allows users to control the
+   browser through natural language dialogue with real-time feedback and thinking process display.
+
+2. **Classic Mode**: Traditional task-based automation with step-by-step execution.
+
+The extension uses OpenAI's GPT models to understand web pages and perform automated tasks based on natural language
+descriptions. The interface supports Chinese language input and provides real-time execution feedback.
 
 ## Development Commands
 
@@ -28,12 +34,15 @@ vue-tsc --noEmit
 
 ### Core Components
 
-- **`src/agent/index.ts`**: Main BrowserAgent class that orchestrates the conversation with AI and manages task
-  execution
-- **`src/agent/cdp.ts`**: Chrome DevTools Protocol executor that directly controls browser tabs via `chrome.debugger`
-  API
+- **`src/agent/chat-agent.ts`**: ChatBrowserAgent class that provides conversational web automation inspired by
+  Open-AutoGLM
+- **`src/agent/index.ts`**: Classic BrowserAgent class for traditional task-based automation
+- **`src/agent/cdp.ts`**: Chrome DevTools Protocol executor with screenshot capabilities that directly controls browser
+  tabs via `chrome.debugger` API
 - **`src/agent/model.ts`**: AI model client that communicates with OpenAI-compatible APIs and parses responses
 - **`src/agent/actions.ts`**: Action parsing and normalization system supporting both XML and function call formats
+- **`src/components/ChatInterface.vue`**: Modern Vue 3 conversation interface with real-time feedback and thinking
+  display
 - **`src/config/prompts.ts`**: Chinese language system prompts defining available actions and execution rules
 
 ### Extension Structure
@@ -46,10 +55,13 @@ The project uses Chrome Extension Manifest V3 with:
 
 ### Key Patterns
 
-1. **Event-Driven Architecture**: Agent uses callback system for UI updates during task execution
-2. **Command Pattern**: All browser actions follow `do(action="...")` format with consistent parameter structure
-3. **Parser Chain**: Multiple parsing strategies for AI responses with graceful fallbacks
-4. **Human-in-the-Loop**: Built-in confirmation dialogs and manual intervention support
+1. **Conversational Architecture**: Chat mode uses `💭{thinking}<answer>{action}</answer>` format inspired by
+   Open-AutoGLM
+2. **Event-Driven Architecture**: Agents use callback system for UI updates during task execution
+3. **Command Pattern**: All browser actions follow `do(action="...")` format with consistent parameter structure
+4. **Parser Chain**: Multiple parsing strategies for AI responses with graceful fallbacks
+5. **Human-in-the-Loop**: Built-in confirmation dialogs and manual intervention support
+6. **Real-time Feedback**: Live thinking process display and action status updates in chat interface
 
 ## Chrome Extension Development
 
@@ -102,5 +114,22 @@ compiled to modern ES modules.
 - The extension requires Chinese language input for optimal performance
 - All system prompts and action definitions are in Chinese
 - Direct CDP access avoids content script limitations but requires debugger permission
-- The agent maintains conversation history for context-aware automation
+- Chat mode maintains conversation history for context-aware automation
+- Classic mode maintains step-by-step context for task completion
 - Error handling includes fallback mechanisms for different AI response formats
+- The interface automatically saves API configuration in localStorage
+- Screenshots are captured automatically during chat mode execution for page analysis
+
+## Development Tips
+
+When working with this codebase:
+
+1. **Chat Mode Development**: Focus on `src/agent/chat-agent.ts` and `src/components/ChatInterface.vue`
+2. **Action Development**: Add new actions in `src/agent/cdp.ts` and update system prompts
+3. **UI Customization**: Modify `src/components/ChatInterface.vue` for chat interface changes
+4. **Agent Logic**: Core automation logic is in `src/agent/` directory
+5. **Testing**: Use Chrome's extension developer tools for debugging
+6. **Build Process**: Vite automatically handles Chrome extension file copying during build
+
+The chat-based interface provides a more intuitive user experience compared to traditional automation tools, making it
+accessible to non-technical users while maintaining powerful automation capabilities.
