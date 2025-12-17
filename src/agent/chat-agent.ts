@@ -6,6 +6,7 @@
 import type {AgentConfig, Message, ModelConfig} from './types'
 import {buildSystemPrompt} from '../config/prompts'
 import {ModelClient} from './model'
+import {doAction} from './actions'
 import {type TabInfo} from './handler'
 import {getAllTabsInfo} from './handler/tab-handler'
 // Import handlers to register them
@@ -196,11 +197,10 @@ export class ChatBrowserAgent {
         this.onAction?.({action})
 
         try {
-            // TODO: 临时实现，等待新的 doAction 实现
-            // const actionResult = await this.executeAction({action})
+            doAction(action)
             return {
                 finished: false,
-                message: `动作执行功能待实现: ${action}`
+                message: `执行动作: ${action}`
             }
         } catch (error) {
             return {
