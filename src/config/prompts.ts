@@ -1,6 +1,14 @@
 // Chat mode prompts for ChatBrowserAgent
-export function buildChatPrompt(dateString: string): string {
-  return `今天是${dateString}，你是一个智能网页助手，可以帮助用户通过对话方式操作网页。
+export function buildSystemPrompt(): string {
+  const today = new Date()
+  const formattedDate = today.toLocaleDateString('zh-CN', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    weekday: 'long'
+  })
+
+  return `今天是${formattedDate}，你是一个智能网页助手，可以帮助用户通过对话方式操作网页。
 
 你必须严格按照以下格式输出：
 💭{thinking}

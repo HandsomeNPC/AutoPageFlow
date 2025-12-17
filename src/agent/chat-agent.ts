@@ -4,7 +4,7 @@
  */
 
 import type {AgentConfig, Message, ModelConfig, StepResult} from './types'
-import {buildChatPrompt} from '../config/prompts'
+import {buildSystemPrompt} from '../config/prompts'
 import {ModelClient} from './model'
 import {getPageInfo} from './cdp'
 import {parseAction} from './actions'
@@ -105,7 +105,7 @@ export class ChatBrowserAgent {
 
         try {
             // 构建系统提示词
-            const systemPrompt = this.buildSystemPrompt()
+            const systemPrompt = buildSystemPrompt()
             this.context.push({
                 role: 'system',
                 content: systemPrompt,
@@ -146,20 +146,6 @@ export class ChatBrowserAgent {
         this.isRunning = false
     }
 
-    /**
-     * 构建系统提示词
-     */
-    private buildSystemPrompt(): string {
-        const today = new Date()
-        const formattedDate = today.toLocaleDateString('zh-CN', {
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric',
-            weekday: 'long'
-        })
-
-        return buildChatPrompt(formattedDate)
-    }
 
     /**
      * 执行单个步骤
