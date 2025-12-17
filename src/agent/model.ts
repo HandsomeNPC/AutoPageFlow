@@ -79,27 +79,3 @@ export class ModelClient {
 
 }
 
-/**
- * Message builder helper
- */
-export class MessageBuilder {
-    static createSystemMessage(content: string): Message {
-        return {role: 'system', content}
-    }
-
-    static createUserMessage(text: string): Message {
-        return {role: 'user', content: text}
-    }
-
-    static createAssistantMessage(content: string): Message {
-        return {role: 'assistant', content}
-    }
-
-    static buildPageInfo(url: string, title: string, html: string = ''): string {
-        return JSON.stringify({
-            current_url: url,
-            page_title: title,
-            html_content: html
-        }, null, 2)
-    }
-}
