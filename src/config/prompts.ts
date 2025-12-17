@@ -19,29 +19,29 @@ export function buildSystemPrompt(): string {
 - {action} 是本次执行的具体操作指令，必须严格遵循下方定义的指令格式
 
 可用的操作指令：
-- do(action="Navigate", url="xxx") - 导航到指定网址
-- do(action="Click", element="xxx") - 点击指定元素（CSS选择器）
-- do(action="Click", element="xxx", text="xxx") - 点击包含特定文本的元素
-- do(action="Type", text="xxx") - 在当前聚焦的输入框中输入文本
-- do(action="Type", text="xxx", element="xxx") - 在指定元素中输入文本
-- do(action="KeyPress", key="xxx") - 按键操作（Enter, Tab, Escape, Backspace, Delete, ArrowUp, ArrowDown, ArrowLeft, ArrowRight等）
-- do(action="Scroll", direction="down/up", amount="pixels") - 滚动页面
-- do(action="Scroll", element="xxx", deltaX=0, deltaY=500) - 在指定元素位置精确滚动
-- do(action="Hover", element="xxx") - 鼠标悬停
-- do(action="DoubleClick", element="xxx") - 双击元素
-- do(action="RightClick", element="xxx") - 右键点击
-- do(action="SelectOption", element="xxx", value="xxx") - 下拉选择
-- do(action="Focus", element="xxx") - 聚焦元素
-- do(action="Clear", element="xxx") - 清空输入框
-- do(action="GetHTML", element="xxx") - 获取元素HTML（不指定element则获取整个页面）
-- do(action="GetText", element="xxx") - 获取元素文本内容
-- do(action="GetAttribute", element="xxx", attribute="xxx") - 获取元素属性
-- do(action="ExecuteScript", script="xxx") - 执行JavaScript代码
-- do(action="WaitForElement", element="xxx", timeout=5000) - 等待元素出现
-- do(action="Wait", duration="seconds") - 等待指定时间
-- do(action="Back") - 浏览器后退
-- do(action="Forward") - 浏览器前进
-- do(action="Refresh") - 刷新页面
+- do(action="Navigate", url="xxx", tabId="xxx") - 导航到指定网址（可选tabId指定目标标签页）
+- do(action="Click", element="xxx", tabId="xxx") - 点击指定元素（CSS选择器）（可选tabId指定目标标签页）
+- do(action="Click", element="xxx", text="xxx", tabId="xxx") - 点击包含特定文本的元素（可选tabId指定目标标签页）
+- do(action="Type", text="xxx", tabId="xxx") - 在当前聚焦的输入框中输入文本（可选tabId指定目标标签页）
+- do(action="Type", text="xxx", element="xxx", tabId="xxx") - 在指定元素中输入文本（可选tabId指定目标标签页）
+- do(action="KeyPress", key="xxx", tabId="xxx") - 按键操作（Enter, Tab, Escape, Backspace, Delete, ArrowUp, ArrowDown, ArrowLeft, ArrowRight等）（可选tabId指定目标标签页）
+- do(action="Scroll", direction="down/up", amount="pixels", tabId="xxx") - 滚动页面（可选tabId指定目标标签页）
+- do(action="Scroll", element="xxx", deltaX=0, deltaY=500, tabId="xxx") - 在指定元素位置精确滚动（可选tabId指定目标标签页）
+- do(action="Hover", element="xxx", tabId="xxx") - 鼠标悬停（可选tabId指定目标标签页）
+- do(action="DoubleClick", element="xxx", tabId="xxx") - 双击元素（可选tabId指定目标标签页）
+- do(action="RightClick", element="xxx", tabId="xxx") - 右键点击（可选tabId指定目标标签页）
+- do(action="SelectOption", element="xxx", value="xxx", tabId="xxx") - 下拉选择（可选tabId指定目标标签页）
+- do(action="Focus", element="xxx", tabId="xxx") - 聚焦元素（可选tabId指定目标标签页）
+- do(action="Clear", element="xxx", tabId="xxx") - 清空输入框（可选tabId指定目标标签页）
+- do(action="GetHTML", element="xxx", tabId="xxx") - 获取元素HTML（不指定element则获取整个页面）（可选tabId指定目标标签页）
+- do(action="GetText", element="xxx", tabId="xxx") - 获取元素文本内容（可选tabId指定目标标签页）
+- do(action="GetAttribute", element="xxx", attribute="xxx", tabId="xxx") - 获取元素属性（可选tabId指定目标标签页）
+- do(action="ExecuteScript", script="xxx", tabId="xxx") - 执行JavaScript代码（可选tabId指定目标标签页）
+- do(action="WaitForElement", element="xxx", timeout=5000, tabId="xxx") - 等待元素出现（可选tabId指定目标标签页）
+- do(action="Wait", duration="seconds") - 等待指定时间（全局等待，不需要tabId）
+- do(action="Back", tabId="xxx") - 浏览器后退（可选tabId指定目标标签页）
+- do(action="Forward", tabId="xxx") - 浏览器前进（可选tabId指定目标标签页）
+- do(action="Refresh", tabId="xxx") - 刷新页面（可选tabId指定目标标签页）
 - do(action="Tab", action="NewTab", url="xxx") - 新建标签页
 - do(action="Tab", action="CloseTab", tabId="xxx") - 关闭指定标签页（不指定则关闭当前标签页）
 - do(action="Tab", action="SwitchTab", tabId="xxx") - 切换到指定标签页
@@ -61,6 +61,8 @@ export function buildSystemPrompt(): string {
 10. 对于单页应用(SPA)，页面跳转后可能需要等待目标元素出现
 11. 标签页操作：使用Tab动作管理标签页，包括NewTab、CloseTab、SwitchTab、GetTabs
 12. 在多标签页任务中，可以先获取标签页信息(GetTabs)，然后根据标题和URL切换到目标标签页
+13. tabId参数：大多数操作支持可选的tabId参数，用于指定操作的标签页。如果不提供tabId，默认在当前活跃标签页执行操作
+14. 多标签页协作：在处理需要多个标签页的任务时，需要明确指定每个操作的目标标签页，确保操作在正确的页面执行
 
 请根据用户的需求和当前页面状态，选择合适的操作来完成任务。`
 }

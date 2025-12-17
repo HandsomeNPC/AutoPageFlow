@@ -1,117 +1,106 @@
+import type {ActionHandler, ActionResult, TabInfo} from './index'
+import {closeTab, createNewTab, getAllTabs, switchToTab} from './chrome-api'
+
 /**
- * Tab Management Handler
- * Handles actions related to browser tab management
+ * Tab action handler - manages tab operations
  */
-
-import type {ActionResult} from '../types'
-import {BaseActionHandler, type TabInfo} from './base-handler'
-import * as CDP from '../cdp'
-
-export class TabHandler extends BaseActionHandler {
+export class TabHandler implements ActionHandler {
     readonly name = 'Tab'
-    readonly description = 'Manages browser tabs'
 
-    async execute(tabId: number, params: Record<string, any>, context?: {
+    validate(action: Record<string, any>): true | string {
+        const {action: tabAction} = action
+
+        if (!tabAction) {
+            return 'Tab action parameter is required'
+        }
+
+        const validActions = ['NewTab', 'CloseTab', 'SwitchTab', 'GetTabs']
+        if (!validActions.includes(tabAction)) {
+            return `Invalid tab action: ${tabAction}. Valid actions: ${validActions.join(', ')}`
+        }
+
+        if (tabAction === 'SwitchTab' || tabAction === 'CloseTab') {
+            if (!action.tabId && tabAction !== 'CloseTab') {
+                return 'tabId is required for SwitchTab action'
+            }
+        }
+
+        return true
+    }
+
+    async execute(tabId: number, action: Record<string, any>, context?: {
         tabInfo?: TabInfo[]
     }): Promise<ActionResult> {
-        const action = params.action
-
-        switch (action) {
-            case 'NewTab':
-                return await this.createNewTab(params.url)
-            case 'CloseTab':
-                return await this.closeTab(params.tabId)
-            case 'SwitchTab':
-                return await this.switchTab(params.tabId)
-            case 'GetTabs':
-                return await this.getAllTabs()
-            default:
-                return this.failure(`Unknown tab action: ${action}`)
-        }
-    }
-
-    private async createNewTab(url?: string): Promise<ActionResult> {
         try {
-            const newTabId = await CDP.createNewTab(url)
-            return this.success(`Created new tab with ID: ${newTabId}`)
-        } catch (error) {
-            return this.failure(`Failed to create new tab: ${error}`)
-        }
-    }
+            const {action: tabAction, url, tabId: targetTabId} = action
 
-    private async closeTab(targetTabId?: number): Promise<ActionResult> {
-        try {
-            const tabIdToClose = targetTabId || await CDP.getActiveTabId()
-            await CDP.closeTab(tabIdToClose)
-            return this.success(`Closed tab with ID: ${tabIdToClose}`)
-        } catch (error) {
-            return this.failure(`Failed to close tab: ${error}`)
-        }
-    }
+            switch (tabAction) {
+                case 'NewTab':
+                    const newTabId = await createNewTab(url)
+                    return {
+                        success: true,
+                        shouldFinish: false,
+                        message: `Created new tab${url ? ` with URL ${url}` : ''}`,
+                        data: {tabId: newTabId}
+                    }
 
-    private async switchTab(targetTabId: number): Promise<ActionResult> {
-        try {
-            await CDP.switchToTab(targetTabId)
-            return this.success(`Switched to tab with ID: ${targetTabId}`)
-        } catch (error) {
-            return this.failure(`Failed to switch to tab: ${error}`)
-        }
-    }
+                case 'CloseTab':
+                    const tabToClose = targetTabId || tabId
+                    await closeTab(tabToClose)
+                    return {
+                        success: true,
+                        shouldFinish: false,
+                        message: `Closed tab ${tabToClose}`
+                    }
 
-    private async getAllTabs(): Promise<ActionResult> {
-        try {
-            const allTabs = await CDP.getAllTabs()
+                case 'SwitchTab':
+                    if (!targetTabId) {
+                        return {
+                            success: false,
+                            shouldFinish: false,
+                            message: 'tabId is required for SwitchTab action'
+                        }
+                    }
+                    await switchToTab(targetTabId)
+                    return {
+                        success: true,
+                        shouldFinish: false,
+                        message: `Switched to tab ${targetTabId}`
+                    }
 
-            return {
-                success: true,
-                finished: false,
-                message: `Found ${allTabs.length} tabs`,
-                data: {tabs: allTabs}
+                case 'GetTabs':
+                    let tabs: TabInfo[]
+
+                    if (context?.tabInfo) {
+                        tabs = context.tabInfo
+                    } else {
+                        tabs = await getAllTabs()
+                    }
+
+                    const tabList = tabs.map(tab =>
+                        `Tab ${tab.id}: ${tab.title || 'Untitled'} (${tab.url}) - Active: ${tab.active}`
+                    ).join('\n')
+
+                    return {
+                        success: true,
+                        shouldFinish: false,
+                        message: `Found ${tabs.length} tabs:\n${tabList}`,
+                        data: {tabs}
+                    }
+
+                default:
+                    return {
+                        success: false,
+                        shouldFinish: false,
+                        message: `Unknown tab action: ${tabAction}`
+                    }
             }
         } catch (error) {
-            return this.failure(`Failed to get tabs: ${error}`)
-        }
-    }
-
-    validate(params: Record<string, any>): boolean | string {
-        const action = params.action
-
-        switch (action) {
-            case 'NewTab':
-                return true // URL is optional
-            case 'CloseTab':
-                return true // tabId is optional (will use current tab)
-            case 'SwitchTab':
-                if (!params.tabId || typeof params.tabId !== 'number') {
-                    return 'SwitchTab requires a valid tabId parameter'
-                }
-                return true
-            case 'GetTabs':
-                return true
-            default:
-                return `Unknown tab action: ${action}`
-        }
-    }
-
-    getSchema(): Record<string, any> {
-        return {
-            type: 'object',
-            properties: {
-                action: {
-                    type: 'string',
-                    enum: ['NewTab', 'CloseTab', 'SwitchTab', 'GetTabs'],
-                    description: 'The tab action to perform'
-                },
-                url: {
-                    type: 'string',
-                    description: 'URL for new tab (only for NewTab action)'
-                },
-                tabId: {
-                    type: 'number',
-                    description: 'ID of the target tab (for SwitchTab action)'
-                }
-            },
-            required: ['action']
+            return {
+                success: false,
+                shouldFinish: false,
+                message: `Failed to execute tab action ${action.action}: ${(error as Error).message}`
+            }
         }
     }
 }

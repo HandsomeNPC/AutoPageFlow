@@ -1,96 +1,60 @@
 /**
- * Handler Registry
- * Manages registration and retrieval of action handlers
+ * Handler registry - registers all action handlers
  */
 
-import type {ActionHandler} from './base-handler'
-import {BackHandler, ForwardHandler, NavigateHandler, RefreshHandler} from './navigation-handler'
+import {handlerRegistry} from './index'
+
+// Import all handler classes
+import {NavigateHandler} from './navigation-handler'
+import {BackHandler, ForwardHandler, RefreshHandler} from './browser-control-handler'
 import {TabHandler} from './tab-handler'
+import {ClickHandler, DoubleClickHandler, HoverHandler, RightClickHandler} from './interaction-handler'
+import {ClearHandler, FocusHandler, KeyPressHandler, SelectOptionHandler, TypeHandler} from './input-handler'
+import {ScrollHandler} from './scroll-handler'
+import {ExecuteScriptHandler, GetAttributeHandler, GetHTMLHandler, GetTextHandler} from './data-handler'
+import {WaitForElementHandler, WaitHandler} from './utility-handler'
 
-// Note: Control handlers are temporarily disabled
-// import {WaitHandler, ScreenshotHandler} from './control-handler'
+/**
+ * Register all handlers with the registry
+ */
+export function registerAllHandlers(): void {
+    // Navigation handlers
+    handlerRegistry.register(new NavigateHandler())
 
-export class HandlerRegistry {
-    private handlers = new Map<string, ActionHandler>()
+    // Browser control handlers
+    handlerRegistry.register(new BackHandler())
+    handlerRegistry.register(new ForwardHandler())
+    handlerRegistry.register(new RefreshHandler())
 
-    constructor() {
-        this.registerDefaultHandlers()
-    }
+    // Tab management
+    handlerRegistry.register(new TabHandler())
 
-    /**
-     * Register a new handler
-     */
-    register(handler: ActionHandler): void {
-        this.handlers.set(handler.name.toLowerCase(), handler)
-    }
+    // Interaction handlers
+    handlerRegistry.register(new ClickHandler())
+    handlerRegistry.register(new HoverHandler())
+    handlerRegistry.register(new DoubleClickHandler())
+    handlerRegistry.register(new RightClickHandler())
 
-    /**
-     * Get a handler by name
-     */
-    get(name: string): ActionHandler | undefined {
-        return this.handlers.get(name.toLowerCase())
-    }
+    // Input handlers
+    handlerRegistry.register(new TypeHandler())
+    handlerRegistry.register(new KeyPressHandler())
+    handlerRegistry.register(new FocusHandler())
+    handlerRegistry.register(new ClearHandler())
+    handlerRegistry.register(new SelectOptionHandler())
 
-    /**
-     * Get all handlers
-     */
-    getAll(): ActionHandler[] {
-        return Array.from(this.handlers.values())
-    }
+    // Scroll handler
+    handlerRegistry.register(new ScrollHandler())
 
-    /**
-     * Get handler names
-     */
-    getNames(): string[] {
-        return Array.from(this.handlers.keys())
-    }
+    // Data extraction handlers
+    handlerRegistry.register(new GetHTMLHandler())
+    handlerRegistry.register(new GetTextHandler())
+    handlerRegistry.register(new GetAttributeHandler())
+    handlerRegistry.register(new ExecuteScriptHandler())
 
-    /**
-     * Check if a handler exists
-     */
-    has(name: string): boolean {
-        return this.handlers.has(name.toLowerCase())
-    }
-
-    /**
-     * Register all default handlers
-     */
-    private registerDefaultHandlers(): void {
-        // Navigation handlers - updated for new system
-        this.register(new NavigateHandler())
-        this.register(new BackHandler())
-        this.register(new ForwardHandler())
-        this.register(new RefreshHandler())
-        this.register(new TabHandler())
-
-        // Note: Control handlers are temporarily disabled
-        // this.register(new WaitHandler())
-        // this.register(new ScreenshotHandler())
-
-        // Note: The following handlers are temporarily disabled
-        // as they need to be updated to work with the new CDP utility functions:
-        // - ClickHandler, DoubleClickHandler, RightClickHandler, HoverHandler
-        // - TypeHandler, KeyPressHandler, ScrollHandler, FocusHandler, ClearHandler
-        // - SelectOptionHandler, GetHTMLHandler, GetTextHandler, GetAttributeHandler
-        // - ExecuteScriptHandler, GetPageInfoHandler
-        // - WaitForElementHandler, WaitForNavigationHandler
-    }
-
-    /**
-     * Get handler information for documentation
-     */
-    getHandlerInfo(): Array<{
-        name: string
-        description: string
-        schema?: Record<string, any>
-    }> {
-        return this.getAll().map(handler => ({
-            name: handler.name,
-            description: handler.description,
-            schema: handler.getSchema?.()
-        }))
-    }
+    // Utility handlers
+    handlerRegistry.register(new WaitHandler())
+    handlerRegistry.register(new WaitForElementHandler())
 }
 
-// Global handler registry instance
-export const handlerRegistry = new HandlerRegistry()
+// Auto-register all handlers when this module is imported
+registerAllHandlers()

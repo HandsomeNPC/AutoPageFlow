@@ -6,10 +6,12 @@
 import type {AgentConfig, Message, ModelConfig, StepResult} from './types'
 import {buildSystemPrompt} from '../config/prompts'
 import {ModelClient} from './model'
-import {getCurrentTab} from './cdp'
 import {parseAction} from './actions'
 import {ActionExecutor} from './action-executor'
 import {type TabInfo} from './handler'
+import {getActiveTab} from './handler/chrome-api'
+// Import handlers to register them
+import './handler/handler-registry'
 
 // 扩展消息类型以支持思考过程
 interface ChatMessage extends Message {
@@ -23,7 +25,6 @@ interface ChatMessage extends Message {
 interface ChatAgentConfig extends AgentConfig {
     maxSteps?: number
     enableThinking?: boolean
-    autoScreenshot?: boolean
 }
 
 // 执行步骤结果
@@ -33,7 +34,6 @@ interface ChatStepResult {
     thinking?: string
     action?: Record<string, any>
     message?: string
-    screenshot?: string
     pageInfo?: Record<string, any>
 }
 
@@ -55,7 +55,6 @@ export class ChatBrowserAgent {
     private onStepComplete?: (result: ChatStepResult) => void
     private onTaskComplete?: (message: string) => void
     private onError?: (error: Error) => void
-    private onScreenshot?: (screenshot: string) => void
 
     constructor(
         modelConfig: Partial<ModelConfig> = {},
@@ -66,14 +65,12 @@ export class ChatBrowserAgent {
             onStepComplete?: (result: ChatStepResult) => void
             onTaskComplete?: (message: string) => void
             onError?: (error: Error) => void
-            onScreenshot?: (screenshot: string) => void
         } = {}
     ) {
         this.modelClient = new ModelClient(modelConfig)
         this.config = {
             maxSteps: 50,
             enableThinking: true,
-            autoScreenshot: true,
             verbose: true,
             ...agentConfig
         }
@@ -83,12 +80,8 @@ export class ChatBrowserAgent {
         this.onStepComplete = callbacks.onStepComplete
         this.onTaskComplete = callbacks.onTaskComplete
         this.onError = callbacks.onError
-        this.onScreenshot = callbacks.onScreenshot
 
         this.actionExecutor = new ActionExecutor()
-
-        // 初始化标签页信息
-        this.refreshTabInfo()
     }
 
     /**
@@ -154,29 +147,40 @@ export class ChatBrowserAgent {
         this.stepCount++
 
         try {
-            // 获取当前页面信息
+            // 获取当前页面信息和所有标签页信息
             let pageInfo: Record<string, any> = {}
-            let screenshot: string = ''
-
-            if (this.config.autoScreenshot && !isFirstStep) {
-                try {
-                    const currentTab = await getCurrentTab()
+            let tabsInfo: string = ''
+            try {
+                // 获取当前活跃标签页
+                const currentTab = await getActiveTab()
+                if (currentTab) {
                     pageInfo = {
                         title: currentTab.title || '未知',
-                        url: currentTab.url || '未知'
+                        url: currentTab.url || '未知',
+                        id: currentTab.id
                     }
-                    screenshot = await this.captureScreenshot()
-                    this.onScreenshot?.(screenshot)
-                } catch (error) {
-                    console.warn('Failed to capture screenshot:', error)
                 }
+
+                // 获取所有标签页信息
+                this.tabInfo = await this.actionExecutor.getAllTabs()
+                tabsInfo = this.tabInfo.map(tab =>
+                    `Tab ${tab.id}: ${tab.title || 'Untitled'} (${tab.url}) - Active: ${tab.active}`
+                ).join('\n')
+            } catch (error) {
+                console.warn('Failed to get page/tab info:', error)
             }
 
             // 构建用户消息
             let messageContent = userInput || ''
 
+            // 添加当前页面信息
             if (pageInfo.title) {
-                messageContent += `\n\n当前页面信息：\n标题: ${pageInfo.title}\n网址: ${pageInfo.url || '未知'}`
+                messageContent += `\n\n当前页面信息：\n标题: ${pageInfo.title}\n网址: ${pageInfo.url || '未知'}\n标签页ID: ${pageInfo.id || '未知'}`
+            }
+
+            // 添加所有标签页信息
+            if (tabsInfo) {
+                messageContent += `\n\n当前打开的标签页：\n${tabsInfo}`
             }
 
             // 添加用户消息到上下文
@@ -201,7 +205,6 @@ export class ChatBrowserAgent {
                 finished: false,
                 thinking: parsed.thinking,
                 action: parsed.action,
-                screenshot,
                 pageInfo
             }
 
@@ -333,16 +336,6 @@ export class ChatBrowserAgent {
         return result
     }
 
-    /**
-     * 刷新标签页信息
-     */
-    private async refreshTabInfo(): Promise<void> {
-        try {
-            this.tabInfo = await this.actionExecutor.getAllTabs()
-        } catch (error) {
-            console.error('Failed to refresh tab info:', error)
-        }
-    }
 
     /**
      * 获取当前标签页信息
@@ -356,7 +349,8 @@ export class ChatBrowserAgent {
      */
     async switchToTab(tabId: number): Promise<void> {
         await this.actionExecutor.switchToTab(tabId)
-        await this.refreshTabInfo()
+        // 刷新标签页信息
+        this.tabInfo = await this.actionExecutor.getAllTabs()
     }
 
     /**
@@ -364,15 +358,12 @@ export class ChatBrowserAgent {
      */
     private async executeAction(action: Record<string, any>): Promise<StepResult> {
         try {
-            // 刷新标签页信息
-            await this.refreshTabInfo()
-
             // 执行动作，传入标签页上下文
-            const result = await this.actionExecutor.execute(action, { tabInfo: this.tabInfo })
+            const result = await this.actionExecutor.execute(action, {tabInfo: this.tabInfo})
 
             // 如果是标签页相关动作，刷新标签页信息
-            if (action.action === 'NewTab' || action.action === 'CloseTab' || action.action === 'SwitchTab') {
-                await this.refreshTabInfo()
+            if (action.action === 'Tab' && ['NewTab', 'CloseTab', 'SwitchTab'].includes(action.tabAction)) {
+                this.tabInfo = await this.actionExecutor.getAllTabs()
             }
 
             return {
@@ -391,17 +382,6 @@ export class ChatBrowserAgent {
         }
     }
 
-    /**
-     * 捕获截图
-     */
-    private async captureScreenshot(): Promise<string> {
-        try {
-            return await this.actionExecutor.captureScreenshot()
-        } catch (error) {
-            console.warn('Screenshot capture failed:', error)
-            return ''
-        }
-    }
 
     /**
      * 获取当前上下文历史

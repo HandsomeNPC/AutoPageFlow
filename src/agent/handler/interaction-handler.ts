@@ -1,383 +1,325 @@
+import type {ActionHandler, ActionResult} from './index'
+import {createSelectorHelpers, executeScript, wait} from './chrome-api'
+
 /**
- * Interaction Handler
- * Handles user interaction actions like click, type, hover
+ * Click action handler - clicks on elements
  */
-
-import {BaseActionHandler} from './base-handler'
-import type {ActionResult} from '../types'
-import type {CDPExecutor} from '../cdp'
-
-export class ClickHandler extends BaseActionHandler {
+export class ClickHandler implements ActionHandler {
     readonly name = 'Click'
-    readonly description = 'Click on an element'
 
-    validate(params: Record<string, any>): boolean | string {
-        if (!params.element && !params.selector) {
-            return 'Element or selector parameter is required'
+    validate(action: Record<string, any>): true | string {
+        if (!action.element && !action.selector) {
+            return 'Element or selector parameter is required for Click action'
         }
         return true
     }
 
-    getSchema(): Record<string, any> {
-        return {
-            type: 'object',
-            required: ['element'],
-            properties: {
-                element: {
-                    type: 'string',
-                    description: 'CSS selector or XPath of the element to click'
-                },
-                selector: {
-                    type: 'string',
-                    description: 'Alternative CSS selector (deprecated, use element)'
+    async execute(tabId: number, action: Record<string, any>): Promise<ActionResult> {
+        try {
+            const selector = action.element || action.selector
+            const text = action.text
+
+            // Inject helper functions
+            await executeScript(tabId, createSelectorHelpers)
+
+            // Click the element
+            const clicked = await executeScript(tabId, () => {
+                const selector = arguments[0]
+                const text = arguments[1]
+
+                const element = window.AutoPageFlow.findElement(selector, text)
+                if (!element) {
+                    return {
+                        success: false,
+                        message: `Element not found: ${selector}${text ? ` with text: ${text}` : ''}`
+                    }
                 }
-            }
-        }
-    }
 
-    async execute(cdp: CDPExecutor, params: Record<string, any>): Promise<ActionResult> {
-        try {
-            const selector = params.element || params.selector
-            if (!selector) {
-                return this.failure('Element selector is required')
-            }
+                // Scroll element into view
+                window.AutoPageFlow.scrollIntoView(element)
 
-            await cdp.click(selector)
-            return this.success(`Clicked on element: ${selector}`)
-        } catch (error: any) {
-            return this.failure(`Failed to click on element: ${error.message}`)
-        }
-    }
-}
+                // Wait for scroll to complete
+                return new Promise((resolve) => {
+                    setTimeout(() => {
+                        try {
+                            // Trigger click event
+                            element.click()
 
-export class DoubleClickHandler extends BaseActionHandler {
-    readonly name = 'DoubleClick'
-    readonly description = 'Double click on an element'
+                            // Also try to trigger mouse events for more reliable clicking
+                            const event = new MouseEvent('click', {
+                                view: window,
+                                bubbles: true,
+                                cancelable: true
+                            })
+                            element.dispatchEvent(event)
 
-    validate(params: Record<string, any>): boolean | string {
-        if (!params.element && !params.selector) {
-            return 'Element or selector parameter is required'
-        }
-        return true
-    }
+                            resolve({success: true, message: `Clicked element: ${selector}`})
+                        } catch (error) {
+                            resolve({success: false, message: `Failed to click element: ${error}`})
+                        }
+                    }, 500)
+                })
+            }, selector, text)
 
-    async execute(cdp: CDPExecutor, params: Record<string, any>): Promise<ActionResult> {
-        try {
-            const selector = params.element || params.selector
-            if (!selector) {
-                return this.failure('Element selector is required')
-            }
-
-            await cdp.doubleClick(selector)
-            return this.success(`Double clicked on element: ${selector}`)
-        } catch (error: any) {
-            return this.failure(`Failed to double click on element: ${error.message}`)
-        }
-    }
-}
-
-export class RightClickHandler extends BaseActionHandler {
-    readonly name = 'RightClick'
-    readonly description = 'Right click on an element'
-
-    validate(params: Record<string, any>): boolean | string {
-        if (!params.element && !params.selector) {
-            return 'Element or selector parameter is required'
-        }
-        return true
-    }
-
-    async execute(cdp: CDPExecutor, params: Record<string, any>): Promise<ActionResult> {
-        try {
-            const selector = params.element || params.selector
-            if (!selector) {
-                return this.failure('Element selector is required')
-            }
-
-            await cdp.rightClick(selector)
-            return this.success(`Right clicked on element: ${selector}`)
-        } catch (error: any) {
-            return this.failure(`Failed to right click on element: ${error.message}`)
-        }
-    }
-}
-
-export class HoverHandler extends BaseActionHandler {
-    readonly name = 'Hover'
-    readonly description = 'Hover over an element'
-
-    validate(params: Record<string, any>): boolean | string {
-        if (!params.element && !params.selector) {
-            return 'Element or selector parameter is required'
-        }
-        return true
-    }
-
-    async execute(cdp: CDPExecutor, params: Record<string, any>): Promise<ActionResult> {
-        try {
-            const selector = params.element || params.selector
-            if (!selector) {
-                return this.failure('Element selector is required')
-            }
-
-            await cdp.hover(selector)
-            return this.success(`Hovered over element: ${selector}`)
-        } catch (error: any) {
-            return this.failure(`Failed to hover over element: ${error.message}`)
-        }
-    }
-}
-
-export class TypeHandler extends BaseActionHandler {
-    readonly name = 'Type'
-    readonly description = 'Type text into an input field'
-
-    validate(params: Record<string, any>): boolean | string {
-        if (!params.text && params.text !== '') {
-            return 'Text parameter is required'
-        }
-        return true
-    }
-
-    getSchema(): Record<string, any> {
-        return {
-            type: 'object',
-            required: ['text'],
-            properties: {
-                text: {
-                    type: 'string',
-                    description: 'Text to type'
-                },
-                element: {
-                    type: 'string',
-                    description: 'CSS selector of the input field (optional, uses focused element if not provided)'
-                },
-                selector: {
-                    type: 'string',
-                    description: 'Alternative CSS selector (deprecated, use element)'
+            if (clicked.success) {
+                // Wait a moment for any navigation or state change
+                await wait(300)
+                return {
+                    success: true,
+                    shouldFinish: false,
+                    message: clicked.message
                 }
-            }
-        }
-    }
-
-    async execute(cdp: CDPExecutor, params: Record<string, any>): Promise<ActionResult> {
-        try {
-            const {text, element, selector} = params
-            const targetSelector = element || selector
-
-            if (targetSelector) {
-                // Focus the element first
-                await cdp.focus(targetSelector)
-                await cdp.type(text)
-                return this.success(`Typed "${text}" into element: ${targetSelector}`)
             } else {
-                // Type into currently focused element
-                await cdp.type(text)
-                return this.success(`Typed "${text}" into focused element`)
-            }
-        } catch (error: any) {
-            return this.failure(`Failed to type text: ${error.message}`)
-        }
-    }
-}
-
-export class KeyPressHandler extends BaseActionHandler {
-    readonly name = 'KeyPress'
-    readonly description = 'Press a keyboard key'
-
-    validate(params: Record<string, any>): boolean | string {
-        if (!params.key) {
-            return 'Key parameter is required'
-        }
-        return true
-    }
-
-    getSchema(): Record<string, any> {
-        return {
-            type: 'object',
-            required: ['key'],
-            properties: {
-                key: {
-                    type: 'string',
-                    description: 'Key to press (Enter, Tab, Escape, Backspace, Delete, ArrowUp, ArrowDown, ArrowLeft, ArrowRight)'
+                return {
+                    success: false,
+                    shouldFinish: false,
+                    message: clicked.message
                 }
             }
-        }
-    }
-
-    async execute(cdp: CDPExecutor, params: Record<string, any>): Promise<ActionResult> {
-        try {
-            const {key} = params
-            await cdp.keyPress(key)
-            return this.success(`Pressed key: ${key}`)
-        } catch (error: any) {
-            return this.failure(`Failed to press key: ${error.message}`)
+        } catch (error) {
+            return {
+                success: false,
+                shouldFinish: false,
+                message: `Failed to click element: ${(error as Error).message}`
+            }
         }
     }
 }
 
-export class ScrollHandler extends BaseActionHandler {
-    readonly name = 'Scroll'
-    readonly description = 'Scroll the page'
+/**
+ * Hover action handler - hovers over elements
+ */
+export class HoverHandler implements ActionHandler {
+    readonly name = 'Hover'
 
-    validate(params: Record<string, any>): boolean | string {
-        if (!params.direction) {
-            return 'Direction parameter is required (up/down)'
-        }
-        if (!['up', 'down', 'left', 'right'].includes(params.direction)) {
-            return 'Direction must be one of: up, down, left, right'
+    validate(action: Record<string, any>): true | string {
+        if (!action.element && !action.selector) {
+            return 'Element or selector parameter is required for Hover action'
         }
         return true
     }
 
-    getSchema(): Record<string, any> {
-        return {
-            type: 'object',
-            required: ['direction'],
-            properties: {
-                direction: {
-                    type: 'string',
-                    enum: ['up', 'down', 'left', 'right'],
-                    description: 'Direction to scroll'
-                },
-                amount: {
-                    type: 'number',
-                    description: 'Amount to scroll in pixels (default: 300)'
+    async execute(tabId: number, action: Record<string, any>): Promise<ActionResult> {
+        try {
+            const selector = action.element || action.selector
+
+            // Inject helper functions
+            await executeScript(tabId, createSelectorHelpers)
+
+            // Hover over the element
+            const hovered = await executeScript(tabId, () => {
+                const selector = arguments[0]
+
+                const element = document.querySelector(selector)
+                if (!element) {
+                    return {success: false, message: `Element not found: ${selector}`}
+                }
+
+                // Scroll element into view
+                window.AutoPageFlow.scrollIntoView(element)
+
+                // Wait for scroll to complete
+                return new Promise((resolve) => {
+                    setTimeout(() => {
+                        try {
+                            // Trigger hover event
+                            const mouseenterEvent = new MouseEvent('mouseenter', {
+                                view: window,
+                                bubbles: true,
+                                cancelable: true
+                            })
+                            const mouseoverEvent = new MouseEvent('mouseover', {
+                                view: window,
+                                bubbles: true,
+                                cancelable: true
+                            })
+
+                            element.dispatchEvent(mouseenterEvent)
+                            element.dispatchEvent(mouseoverEvent)
+
+                            resolve({success: true, message: `Hovered over element: ${selector}`})
+                        } catch (error) {
+                            resolve({success: false, message: `Failed to hover over element: ${error}`})
+                        }
+                    }, 500)
+                })
+            }, selector)
+
+            if (hovered.success) {
+                return {
+                    success: true,
+                    shouldFinish: false,
+                    message: hovered.message
+                }
+            } else {
+                return {
+                    success: false,
+                    shouldFinish: false,
+                    message: hovered.message
                 }
             }
-        }
-    }
-
-    async execute(cdp: CDPExecutor, params: Record<string, any>): Promise<ActionResult> {
-        try {
-            const {direction, amount = 300} = params
-
-            let deltaX = 0
-            let deltaY = 0
-
-            switch (direction) {
-                case 'up':
-                    deltaY = -amount
-                    break
-                case 'down':
-                    deltaY = amount
-                    break
-                case 'left':
-                    deltaX = -amount
-                    break
-                case 'right':
-                    deltaX = amount
-                    break
+        } catch (error) {
+            return {
+                success: false,
+                shouldFinish: false,
+                message: `Failed to hover over element: ${(error as Error).message}`
             }
-
-            await cdp.scroll(deltaX, deltaY)
-            return this.success(`Scrolled ${direction} by ${amount} pixels`)
-        } catch (error: any) {
-            return this.failure(`Failed to scroll: ${error.message}`)
         }
     }
 }
 
-export class FocusHandler extends BaseActionHandler {
-    readonly name = 'Focus'
-    readonly description = 'Focus on an element'
+/**
+ * DoubleClick action handler - double-clicks on elements
+ */
+export class DoubleClickHandler implements ActionHandler {
+    readonly name = 'DoubleClick'
 
-    validate(params: Record<string, any>): boolean | string {
-        if (!params.element && !params.selector) {
-            return 'Element or selector parameter is required'
+    validate(action: Record<string, any>): true | string {
+        if (!action.element && !action.selector) {
+            return 'Element or selector parameter is required for DoubleClick action'
         }
         return true
     }
 
-    async execute(cdp: CDPExecutor, params: Record<string, any>): Promise<ActionResult> {
+    async execute(tabId: number, action: Record<string, any>): Promise<ActionResult> {
         try {
-            const selector = params.element || params.selector
-            if (!selector) {
-                return this.failure('Element selector is required')
-            }
+            const selector = action.element || action.selector
 
-            await cdp.focus(selector)
-            return this.success(`Focused on element: ${selector}`)
-        } catch (error: any) {
-            return this.failure(`Failed to focus on element: ${error.message}`)
-        }
-    }
-}
+            // Inject helper functions
+            await executeScript(tabId, createSelectorHelpers)
 
-export class ClearHandler extends BaseActionHandler {
-    readonly name = 'Clear'
-    readonly description = 'Clear the content of an input field'
+            // Double click the element
+            const clicked = await executeScript(tabId, () => {
+                const selector = arguments[0]
 
-    validate(params: Record<string, any>): boolean | string {
-        if (!params.element && !params.selector) {
-            return 'Element or selector parameter is required'
-        }
-        return true
-    }
+                const element = document.querySelector(selector)
+                if (!element) {
+                    return {success: false, message: `Element not found: ${selector}`}
+                }
 
-    async execute(cdp: CDPExecutor, params: Record<string, any>): Promise<ActionResult> {
-        try {
-            const selector = params.element || params.selector
-            if (!selector) {
-                return this.failure('Element selector is required')
-            }
+                // Scroll element into view
+                window.AutoPageFlow.scrollIntoView(element)
 
-            await cdp.clear(selector)
-            return this.success(`Cleared element: ${selector}`)
-        } catch (error: any) {
-            return this.failure(`Failed to clear element: ${error.message}`)
-        }
-    }
-}
+                // Wait for scroll to complete
+                return new Promise((resolve) => {
+                    setTimeout(() => {
+                        try {
+                            // Trigger double click event
+                            element.click()
+                            element.click()
 
-export class SelectOptionHandler extends BaseActionHandler {
-    readonly name = 'SelectOption'
-    readonly description = 'Select an option from a dropdown'
+                            const dblclickEvent = new MouseEvent('dblclick', {
+                                view: window,
+                                bubbles: true,
+                                cancelable: true
+                            })
+                            element.dispatchEvent(dblclickEvent)
 
-    validate(params: Record<string, any>): boolean | string {
-        if (!params.element && !params.selector) {
-            return 'Element or selector parameter is required'
-        }
-        if (!params.value) {
-            return 'Value parameter is required'
-        }
-        return true
-    }
+                            resolve({success: true, message: `Double-clicked element: ${selector}`})
+                        } catch (error) {
+                            resolve({success: false, message: `Failed to double-click element: ${error}`})
+                        }
+                    }, 500)
+                })
+            }, selector)
 
-    getSchema(): Record<string, any> {
-        return {
-            type: 'object',
-            required: ['value'],
-            properties: {
-                value: {
-                    type: 'string',
-                    description: 'Value to select'
-                },
-                element: {
-                    type: 'string',
-                    description: 'CSS selector of the select element'
-                },
-                selector: {
-                    type: 'string',
-                    description: 'Alternative CSS selector (deprecated, use element)'
+            if (clicked.success) {
+                return {
+                    success: true,
+                    shouldFinish: false,
+                    message: clicked.message
+                }
+            } else {
+                return {
+                    success: false,
+                    shouldFinish: false,
+                    message: clicked.message
                 }
             }
+        } catch (error) {
+            return {
+                success: false,
+                shouldFinish: false,
+                message: `Failed to double-click element: ${(error as Error).message}`
+            }
         }
     }
+}
 
-    async execute(cdp: CDPExecutor, params: Record<string, any>): Promise<ActionResult> {
+/**
+ * RightClick action handler - right-clicks on elements
+ */
+export class RightClickHandler implements ActionHandler {
+    readonly name = 'RightClick'
+
+    validate(action: Record<string, any>): true | string {
+        if (!action.element && !action.selector) {
+            return 'Element or selector parameter is required for RightClick action'
+        }
+        return true
+    }
+
+    async execute(tabId: number, action: Record<string, any>): Promise<ActionResult> {
         try {
-            const selector = params.element || params.selector
-            const {value} = params
+            const selector = action.element || action.selector
 
-            if (!selector) {
-                return this.failure('Element selector is required')
+            // Inject helper functions
+            await executeScript(tabId, createSelectorHelpers)
+
+            // Right click the element
+            const clicked = await executeScript(tabId, () => {
+                const selector = arguments[0]
+
+                const element = document.querySelector(selector)
+                if (!element) {
+                    return {success: false, message: `Element not found: ${selector}`}
+                }
+
+                // Scroll element into view
+                window.AutoPageFlow.scrollIntoView(element)
+
+                // Wait for scroll to complete
+                return new Promise((resolve) => {
+                    setTimeout(() => {
+                        try {
+                            // Prevent default context menu and trigger right-click event
+                            element.addEventListener('contextmenu', (e) => e.preventDefault(), {once: true})
+
+                            const contextmenuEvent = new MouseEvent('contextmenu', {
+                                view: window,
+                                bubbles: true,
+                                cancelable: true,
+                                button: 2
+                            })
+                            element.dispatchEvent(contextmenuEvent)
+
+                            resolve({success: true, message: `Right-clicked element: ${selector}`})
+                        } catch (error) {
+                            resolve({success: false, message: `Failed to right-click element: ${error}`})
+                        }
+                    }, 500)
+                })
+            }, selector)
+
+            if (clicked.success) {
+                return {
+                    success: true,
+                    shouldFinish: false,
+                    message: clicked.message
+                }
+            } else {
+                return {
+                    success: false,
+                    shouldFinish: false,
+                    message: clicked.message
+                }
             }
-
-            await cdp.selectOption(selector, value)
-            return this.success(`Selected option "${value}" in element: ${selector}`)
-        } catch (error: any) {
-            return this.failure(`Failed to select option: ${error.message}`)
+        } catch (error) {
+            return {
+                success: false,
+                shouldFinish: false,
+                message: `Failed to right-click element: ${(error as Error).message}`
+            }
         }
     }
 }

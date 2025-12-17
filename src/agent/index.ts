@@ -4,8 +4,11 @@
 
 import type {AgentConfig, Message, ModelConfig, StepResult} from './types'
 import {MessageBuilder, ModelClient} from './model'
-import {CDPActionHandler, queryTabs} from './cdp'
 import {finishAction, parseAction} from './actions'
+import {ActionExecutor} from './action-executor'
+import {getAllTabs} from './handler/chrome-api'
+// Import handlers to register them
+import './handler/handler-registry'
 // import {prompts} from '../config/prompts' // Not used in current chat mode
 
 const defaultAgentConfig: AgentConfig = {
@@ -27,7 +30,7 @@ export interface AgentCallbacks {
 
 export class BrowserAgent {
     private modelClient: ModelClient
-    private actionHandler: CDPActionHandler
+    private actionExecutor: ActionExecutor
     private agentConfig: AgentConfig
 
     private context: Message[] = []
@@ -44,7 +47,7 @@ export class BrowserAgent {
         this.agentConfig = {...defaultAgentConfig, ...agentConfig}
         this.callbacks = callbacks
 
-        this.actionHandler = new CDPActionHandler(
+        this.actionExecutor = new ActionExecutor(
             callbacks.confirmSensitive,
             callbacks.onTakeover
         )
@@ -125,8 +128,8 @@ export class BrowserAgent {
         this.callbacks.onStepStart?.(this.stepCount)
 
         // Get current page state
-        const tabs = await queryTabs({active: true, currentWindow: true})
-        const currentTab = tabs[0]
+        const tabs = await getAllTabs()
+        const currentTab = activeTab || tabs[0]
         if (!currentTab) throw new Error('No active tab found')
 
         // Build messages
@@ -190,9 +193,9 @@ export class BrowserAgent {
         // Execute action
         let result
         try {
-            result = await this.actionHandler.execute(action)
+            result = await this.actionExecutor.execute(action, {tabInfo: tabs})
         } catch (error: any) {
-            result = await this.actionHandler.execute(finishAction(error.message))
+            result = await this.actionExecutor.execute(finishAction(error.message))
         }
 
         // Add assistant response to context

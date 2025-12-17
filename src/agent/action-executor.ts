@@ -1,12 +1,18 @@
 /**
- * Action Executor - Refactored to use utility functions instead of classes
+ * Action Executor - Refactored to use handler system
  * Works with the strategy pattern handlers
  */
 
 import type {ActionResult} from './types'
 import {failureResult, finishResult} from './actions'
-import * as CDP from './cdp'
 import {handlerRegistry, type TabInfo} from './handler'
+import {
+    closeTab as removeTab,
+    createNewTab as createTab,
+    getActiveTab,
+    getAllTabs as fetchAllTabs,
+    switchToTab
+} from './handler/chrome-api'
 
 /**
  * New Action Executor that uses utility functions and tab information
@@ -55,9 +61,26 @@ export class ActionExecutor {
             return failureResult(`Unknown action type: ${actionType}`)
         }
 
-        // Ensure we have a current tab
-        if (!this.currentTabId) {
-            this.currentTabId = await CDP.getActiveTabId()
+        // Determine target tab ID
+        let targetTabId = action.tabId
+        if (!targetTabId) {
+            // If no tabId specified, use current tab or get active tab
+            if (!this.currentTabId) {
+                const activeTab = await getActiveTab()
+                if (activeTab) {
+                    this.currentTabId = activeTab.id
+                    targetTabId = activeTab.id
+                } else {
+                    return failureResult('No active tab found and no tabId specified')
+                }
+            } else {
+                targetTabId = this.currentTabId
+            }
+        }
+
+        // Update current tab if different
+        if (targetTabId !== this.currentTabId) {
+            this.currentTabId = targetTabId
         }
 
         const actionName = action.action
@@ -77,8 +100,8 @@ export class ActionExecutor {
                 }
             }
 
-            // Execute action with current tab ID and context
-            return await handler.execute(this.currentTabId, action, context)
+            // Execute action with target tab ID and context
+            return await handler.execute(targetTabId, action, context)
 
         } catch (error) {
             console.error(`Error executing ${actionName}:`, error)
@@ -87,18 +110,10 @@ export class ActionExecutor {
     }
 
     /**
-     * Capture screenshot from current tab
-     */
-    async captureScreenshot(format: 'png' | 'jpeg' = 'png', quality?: number): Promise<string> {
-        const tabId = this.getCurrentTabId()
-        return await CDP.captureScreenshot(tabId, format, quality)
-    }
-
-    /**
      * Get all tabs information
      */
     async getAllTabs(): Promise<TabInfo[]> {
-        return await CDP.getAllTabs()
+        return await fetchAllTabs()
     }
 
     /**
@@ -106,7 +121,7 @@ export class ActionExecutor {
      */
     async switchToTab(tabId: number): Promise<void> {
         await this.setCurrentTab(tabId)
-        await CDP.switchToTab(tabId)
+        await switchToTab(tabId)
     }
 
     /**
@@ -114,7 +129,7 @@ export class ActionExecutor {
      */
     async closeCurrentTab(): Promise<void> {
         if (this.currentTabId) {
-            await CDP.closeTab(this.currentTabId)
+            await removeTab(this.currentTabId)
             this.currentTabId = null
         }
     }
@@ -123,10 +138,10 @@ export class ActionExecutor {
      * Create new tab and optionally switch to it
      */
     async createNewTab(url?: string, switchToNew = true): Promise<number> {
-        const newTabId = await CDP.createNewTab(url)
+        const newTabId = await createTab(url)
         if (switchToNew) {
             await this.setCurrentTab(newTabId)
-            await CDP.switchToTab(newTabId)
+            await switchToTab(newTabId)
         }
         return newTabId
     }
