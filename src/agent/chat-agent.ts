@@ -164,11 +164,10 @@ export class ChatBrowserAgent {
             await this.buildAndAddUserMessage(userInput)
 
             // 调用AI模型并解构响应
-            const {thinking, action} = await this.modelClient.request(this.context)
+            const {thinking, action, rawContent} = await this.modelClient.request(this.context)
 
-            // 确保思考过程始终被触发，即使为空也要显示
-            const thinkingContent = thinking || '正在分析当前页面并制定执行计划...'
-            this.onThinking?.(thinkingContent)
+            // 触发思考过程
+            this.onThinking?.(thinking)
 
             const stepResult: ChatStepResult = {
                 success: false,
@@ -225,34 +224,13 @@ export class ChatBrowserAgent {
             }
 
             // 添加AI回复到上下文
-            let assistantContent: string
-            if (action) {
-                assistantContent = `我将执行: ${JSON.stringify(action)}`
-            } else if (thinking) {
-                assistantContent = thinking
-            } else {
-                assistantContent = '无法解析动作，请重试'
-            }
-
             this.context.push({
                 role: 'assistant',
-                content: assistantContent,
+                content: rawContent,
                 thinking,
                 timestamp: Date.now()
             })
 
-            // 添加执行结果反馈到上下文，这样AI能知道操作是否成功
-            if (action && stepResult.message) {
-                const resultMessage = stepResult.success
-                    ? `操作执行成功: ${stepResult.message}`
-                    : `操作执行失败: ${stepResult.message}`
-
-                this.context.push({
-                    role: 'system',
-                    content: resultMessage,
-                    timestamp: Date.now()
-                })
-            }
 
             this.onStepComplete?.(stepResult)
             return stepResult
@@ -270,13 +248,6 @@ export class ChatBrowserAgent {
         }
     }
 
-
-    /**
-     * 获取当前标签页信息
-     */
-    getTabInfo(): TabInfo[] {
-        return [...this.tabInfo]
-    }
 
     /**
      * 切换到指定标签页
