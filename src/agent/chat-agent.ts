@@ -39,6 +39,7 @@ export class ChatBrowserAgent {
     private context: ChatMessage[] = []
     private stepCount = 0
     private isRunning = false
+    private lastStepMessage: string = ''
 
     // 标签页信息 - 包含所有打开的标签页
     private tabInfo: TabInfo[] = []
@@ -85,6 +86,7 @@ export class ChatBrowserAgent {
 
         this.isRunning = true
         this.stepCount = 0
+        this.lastStepMessage = ''
 
         // 如果 context 为空，则初始化系统提示词
         if (this.context.length === 0) {
@@ -130,6 +132,7 @@ export class ChatBrowserAgent {
     clearConversation(): void {
         this.context = []
         this.stepCount = 0
+        this.lastStepMessage = ''
     }
 
     /**
@@ -148,7 +151,7 @@ export class ChatBrowserAgent {
 
         try {
             // 构建用户消息并添加到上下文
-            await this.buildAndAddUserMessage(userInput)
+            await this.buildAndAddUserMessage(userInput, this.lastStepMessage)
 
             // 调用AI模型并解构响应
             const {thinking, action, rawContent} = await this.modelClient.request(this.context)
@@ -167,6 +170,8 @@ export class ChatBrowserAgent {
             // 执行操作并获取结果
             const stepResult = await this.executeOperation(action)
 
+            // 更新上一步消息
+            this.lastStepMessage = stepResult.message
 
             this.onStepComplete?.(stepResult)
             return stepResult
@@ -197,10 +202,10 @@ export class ChatBrowserAgent {
         this.onAction?.({action})
 
         try {
-            doAction(action)
+            const resultMessage = doAction(action)
             return {
                 finished: false,
-                message: `执行动作: ${action}`
+                message: resultMessage
             }
         } catch (error) {
             return {
@@ -223,6 +228,11 @@ export class ChatBrowserAgent {
 
         // 构建用户消息
         let messageContent = userInput || ''
+
+        // 添加上一步执行结果
+        if (this.lastStepMessage) {
+            messageContent += `\n\n上一步执行结果：${this.lastStepMessage}`
+        }
 
         // 添加所有标签页信息
         if (tabsInfo) {
