@@ -53,32 +53,21 @@ export class ModelClient {
      * Parse the model response into thinking and action parts
      */
     private parseResponse(content: string): { thinking: string; action: string } {
-        // Rule 1: Check for finish(message=
-        if (content.includes('finish(message=')) {
-            const parts = content.split('finish(message=')
-            const thinking = parts[0].trim()
-            const action = 'finish(message=' + parts[1]
-            return {thinking, action}
-        }
-
-        // Rule 2: Check for do(action=
-        if (content.includes('do(action=')) {
-            const parts = content.split('do(action=')
-            const thinking = parts[0].trim()
-            const action = 'do(action=' + parts[1]
-            return {thinking, action}
-        }
-
-        // Rule 3: Fallback to XML tag parsing
-        if (content.includes('<answer>')) {
+        // Check if content contains <answer> and </answer> tags
+        if (content.includes('<answer>') && content.includes('</answer>')) {
+            // Extract content between <answer> and </answer> tags
             const parts = content.split('<answer>')
-            const thinking = parts[0].replace('<think>', '').replace('</think>', '').trim()
-            const action = parts[1].replace('</answer>', '').trim()
-            return {thinking, action}
+            const thinkingPart = parts[0].trim()
+            const actionPart = parts[1].split('</answer>')[0].trim()
+
+            return {
+                thinking: thinkingPart,
+                action: actionPart
+            }
         }
 
-        // Rule 4: No markers found
-        return {thinking: '', action: content}
+        // Fallback: no <answer> tags found, put content in thinking
+        return {thinking: content, action: ''}
     }
 
     /**
