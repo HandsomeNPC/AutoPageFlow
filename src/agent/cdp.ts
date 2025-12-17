@@ -1,321 +1,394 @@
 /**
- * CDP Executor - Chrome DevTools Protocol executor
- * Directly uses chrome.debugger.sendCommand from sidebar
+ * CDP Utility Functions - Chrome DevTools Protocol utilities
+ * All functions are standalone utilities, no classes or instances
  */
 
-import type {ActionResult, PageInfo} from './types'
-import {failureResult, finishResult} from './actions'
-import {handlerRegistry} from './handler'
+import type {PageInfo} from './types'
+
+// ==================== Debugger Management ====================
 
 /**
- * CDP Executor class - calls chrome.debugger directly
+ * Attach debugger to specific tab
  */
-export class CDPExecutor {
-  private target: { tabId: number } | null = null
-
-  // Attach debugger to tab
-  async attach(tabId: number): Promise<boolean> {
-    if (this.target?.tabId === tabId) return true
-    try {
-      await chrome.debugger.attach({tabId}, '1.3')
-      this.target = {tabId}
-      return true
-    } catch (e) {
-      console.error('Attach failed:', e)
-      return false
-    }
-  }
-
-  // Detach debugger
-  async detach(): Promise<void> {
-    if (this.target) {
-      try {
-        await chrome.debugger.detach(this.target)
-      } catch (e) {
-      }
-      this.target = null
-    }
-  }
-
-  // Core CDP command executor
-  async send(method: string, params: Record<string, any> = {}): Promise<any> {
-    if (!this.target) throw new Error('No debugger attached')
-    return await chrome.debugger.sendCommand(this.target, method, params)
-  }
-
-  // Get current tab and attach
-  async attachToActiveTab(): Promise<number> {
-    const [tab] = await chrome.tabs.query({active: true, currentWindow: true})
-    if (!tab?.id) throw new Error('No active tab')
-    await this.attach(tab.id)
-    return tab.id
-  }
-
-  // ==================== Runtime Domain ====================
-  async evaluate(expression: string, returnByValue = true): Promise<any> {
-    const result = await this.send('Runtime.evaluate', {expression, returnByValue})
-    return result.result?.value
-  }
-
-  // ==================== Page Domain ====================
-  async navigate(url: string): Promise<void> {
-    await this.send('Page.navigate', {url})
-  }
-
-  async reload(): Promise<void> {
-    await this.send('Page.reload')
-  }
-
-  async captureScreenshot(format: 'png' | 'jpeg' = 'png', quality?: number): Promise<string> {
-    const params: any = {format}
-    if (format === 'jpeg' && quality) {
-      params.quality = quality
-    }
-    const result = await this.send('Page.captureScreenshot', params)
-    return result.data
-  }
-
-  // ==================== Input Domain ====================
-  async dispatchMouseEvent(type: string, x: number, y: number, options: Record<string, any> = {}): Promise<void> {
-    await this.send('Input.dispatchMouseEvent', {type, x, y, ...options})
-  }
-
-  async dispatchKeyEvent(type: string, keyInfo: Record<string, any>): Promise<void> {
-    await this.send('Input.dispatchKeyEvent', {type, ...keyInfo})
-  }
-
-  async insertText(text: string): Promise<void> {
-    await this.send('Input.insertText', {text})
-  }
-
-  // ==================== Emulation Domain ====================
-  async setViewport(width: number, height: number): Promise<void> {
-    await this.send('Emulation.setDeviceMetricsOverride', {
-      width, height, deviceScaleFactor: 1, mobile: false
-    })
-  }
-
-  // ==================== High-level helpers ====================
-  async getHTML(selector?: string): Promise<string> {
-    if (selector) {
-      return await this.evaluate(`document.querySelector(${JSON.stringify(selector)})?.outerHTML`)
-    }
-    return await this.evaluate('document.documentElement.outerHTML')
-  }
-
-  async getElementCenter(selector: string): Promise<{ x: number; y: number } | null> {
-    return await this.evaluate(`
-      (function() {
-        const el = document.querySelector(${JSON.stringify(selector)});
-        if (!el) return null;
-        const rect = el.getBoundingClientRect();
-        return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-      })()
-    `)
-  }
-
-  async click(selector: string): Promise<void> {
-    const coords = await this.getElementCenter(selector)
-    if (!coords) throw new Error(`Element not found: ${selector}`)
-    await this.dispatchMouseEvent('mousePressed', coords.x, coords.y, {button: 'left', clickCount: 1})
-    await this.dispatchMouseEvent('mouseReleased', coords.x, coords.y, {button: 'left', clickCount: 1})
-  }
-
-  async doubleClick(selector: string): Promise<void> {
-    const coords = await this.getElementCenter(selector)
-    if (!coords) throw new Error(`Element not found: ${selector}`)
-    await this.dispatchMouseEvent('mousePressed', coords.x, coords.y, {button: 'left', clickCount: 2})
-    await this.dispatchMouseEvent('mouseReleased', coords.x, coords.y, {button: 'left', clickCount: 2})
-  }
-
-  async rightClick(selector: string): Promise<void> {
-    const coords = await this.getElementCenter(selector)
-    if (!coords) throw new Error(`Element not found: ${selector}`)
-    await this.dispatchMouseEvent('mousePressed', coords.x, coords.y, {button: 'right', clickCount: 1})
-    await this.dispatchMouseEvent('mouseReleased', coords.x, coords.y, {button: 'right', clickCount: 1})
-  }
-
-  async hover(selector: string): Promise<void> {
-    const coords = await this.getElementCenter(selector)
-    if (!coords) throw new Error(`Element not found: ${selector}`)
-    await this.dispatchMouseEvent('mouseMoved', coords.x, coords.y)
-  }
-
-  async scroll(deltaX: number, deltaY: number, x = 400, y = 300): Promise<void> {
-    await this.dispatchMouseEvent('mouseWheel', x, y, {deltaX, deltaY})
-  }
-
-  async type(text: string): Promise<void> {
-    await this.insertText(text)
-  }
-
-  async keyPress(key: string): Promise<void> {
-    const keyMap: Record<string, { key: string; code: string; windowsVirtualKeyCode: number }> = {
-      'Enter': {key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13},
-      'Tab': {key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9},
-      'Escape': {key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27},
-      'Backspace': {key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8},
-      'Delete': {key: 'Delete', code: 'Delete', windowsVirtualKeyCode: 46},
-      'ArrowUp': {key: 'ArrowUp', code: 'ArrowUp', windowsVirtualKeyCode: 38},
-      'ArrowDown': {key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40},
-      'ArrowLeft': {key: 'ArrowLeft', code: 'ArrowLeft', windowsVirtualKeyCode: 37},
-      'ArrowRight': {key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39}
-    }
-    const info = keyMap[key] || {key, code: key, windowsVirtualKeyCode: 0}
-    await this.dispatchKeyEvent('keyDown', info)
-    await this.dispatchKeyEvent('keyUp', info)
-  }
-
-  async focus(selector: string): Promise<void> {
-    await this.evaluate(`document.querySelector(${JSON.stringify(selector)})?.focus()`)
-  }
-
-  async clear(selector: string): Promise<void> {
-    await this.evaluate(`
-      (function() {
-        const el = document.querySelector(${JSON.stringify(selector)});
-        if (el) { el.value = ''; el.dispatchEvent(new Event('input', { bubbles: true })); }
-      })()
-    `)
-  }
-
-  async selectOption(selector: string, value: string): Promise<void> {
-    await this.evaluate(`
-      (function() {
-        const el = document.querySelector(${JSON.stringify(selector)});
-        if (el) { el.value = ${JSON.stringify(value)}; el.dispatchEvent(new Event('change', { bubbles: true })); }
-      })()
-    `)
-  }
-
-  async getText(selector: string): Promise<string> {
-    return await this.evaluate(`document.querySelector(${JSON.stringify(selector)})?.innerText`)
-  }
-
-  async getAttribute(selector: string, attribute: string): Promise<string | null> {
-    return await this.evaluate(`document.querySelector(${JSON.stringify(selector)})?.getAttribute(${JSON.stringify(attribute)})`)
-  }
-
-  async waitForElement(selector: string, timeout = 10000): Promise<void> {
-    const startTime = Date.now()
-    while (Date.now() - startTime < timeout) {
-      const found = await this.evaluate(`!!document.querySelector(${JSON.stringify(selector)})`)
-      if (found) return true
-      await this.delay(100)
-    }
-    throw new Error(`Timeout waiting for: ${selector}`)
-  }
-
-  async dragDrop(sourceSelector: string, targetSelector: string): Promise<void> {
-    const source = await this.getElementCenter(sourceSelector)
-    const target = await this.getElementCenter(targetSelector)
-    if (!source) throw new Error(`Source not found: ${sourceSelector}`)
-    if (!target) throw new Error(`Target not found: ${targetSelector}`)
-    await this.dispatchMouseEvent('mousePressed', source.x, source.y, {button: 'left'})
-    await this.dispatchMouseEvent('mouseMoved', target.x, target.y)
-    await this.dispatchMouseEvent('mouseReleased', target.x, target.y, {button: 'left'})
-  }
-
-  private delay(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms))
+export async function attachDebugger(tabId: number): Promise<boolean> {
+  try {
+    await chrome.debugger.attach({tabId}, '1.3')
+    return true
+  } catch (e) {
+    console.error('Attach failed:', e)
+    return false
   }
 }
 
-// Global CDP executor instance
-export const cdp = new CDPExecutor()
+/**
+ * Detach debugger from specific tab
+ */
+export async function detachDebugger(tabId: number): Promise<void> {
+  try {
+    await chrome.debugger.detach({tabId})
+  } catch (e) {
+    // Ignore detach errors
+  }
+}
 
 /**
- * Get current page info (URL, title, HTML)
+ * Check if debugger is attached to tab
  */
-export async function getPageInfo(): Promise<PageInfo> {
+export async function isDebuggerAttached(tabId: number): Promise<boolean> {
+  try {
+    const targets = await chrome.debugger.getTargets()
+    return targets.some(target => target.tabId === tabId && target.attached)
+  } catch (e) {
+    return false
+  }
+}
+
+/**
+ * Send CDP command to specific tab
+ */
+export async function sendCommand(tabId: number, method: string, params: Record<string, any> = {}): Promise<any> {
+  if (!await isDebuggerAttached(tabId)) {
+    await attachDebugger(tabId)
+  }
+  return await chrome.debugger.sendCommand({tabId}, method, params)
+}
+
+// ==================== Tab Management ====================
+
+/**
+ * Get current active tab ID
+ */
+export async function getActiveTabId(): Promise<number> {
   const [tab] = await chrome.tabs.query({active: true, currentWindow: true})
   if (!tab?.id) throw new Error('No active tab')
-
-  await cdp.attach(tab.id)
-  const html = await cdp.getHTML()
-
-  return {
-    url: tab.url || '',
-    title: tab.title || '',
-    html: html || ''
-  }
+  return tab.id
 }
 
 /**
- * CDP Action Handler - executes actions using Handler Registry
+ * Get all tabs across all windows
  */
-export class CDPActionHandler {
-  private confirmationCallback: (message: string) => Promise<boolean>
-  private takeoverCallback: (message: string) => Promise<void>
+export async function getAllTabs(): Promise<Array<{
+  tabId: number
+  title: string
+  url: string
+  active: boolean
+  windowId: number
+}>> {
+  const windows = await chrome.windows.getAll({populate: true})
+  const allTabs = []
 
-  constructor(
-      confirmationCallback?: (message: string) => Promise<boolean>,
-      takeoverCallback?: (message: string) => Promise<void>
-  ) {
-    this.confirmationCallback = confirmationCallback || this.defaultConfirmation
-    this.takeoverCallback = takeoverCallback || this.defaultTakeover
-  }
-
-  async attachToTab(tabId: number): Promise<void> {
-    await cdp.attach(tabId)
-  }
-
-  async captureScreenshot(format: 'png' | 'jpeg' = 'png', quality?: number): Promise<string> {
-    return await cdp.captureScreenshot(format, quality)
-  }
-
-  async execute(action: Record<string, any>): Promise<ActionResult> {
-    const actionType = action._metadata
-
-    if (actionType === 'finish') {
-      return finishResult(action.message || 'Task completed')
-    }
-
-    if (actionType !== 'do') {
-      return failureResult(`Unknown action type: ${actionType}`)
-    }
-
-    // Ensure debugger is attached
-    await cdp.attachToActiveTab()
-
-    const actionName = action.action
-    const handler = handlerRegistry.get(actionName)
-
-    if (!handler) {
-      const availableActions = handlerRegistry.getNames().join(', ')
-      return failureResult(`Unknown action: ${actionName}. Available actions: ${availableActions}`)
-    }
-
-    try {
-      // Validate parameters if handler provides validation
-      if (handler.validate) {
-        const validation = handler.validate(action)
-        if (validation !== true) {
-          return failureResult(`Invalid parameters for ${actionName}: ${validation}`)
-        }
+  for (const window of windows) {
+    if (window.tabs) {
+      for (const tab of window.tabs) {
+        allTabs.push({
+          tabId: tab.id!,
+          title: tab.title || 'Untitled',
+          url: tab.url || '',
+          active: tab.active || false,
+          windowId: window.id!
+        })
       }
-
-      // Handle special confirmation for sensitive operations
-      if (action.message && ['Click', 'DoubleClick', 'RightClick'].includes(actionName)) {
-        const confirmed = await this.confirmationCallback(action.message)
-        if (!confirmed) {
-          return finishResult('User cancelled sensitive operation')
-        }
-      }
-
-      // Execute the handler
-      return await handler.execute(cdp, action)
-    } catch (e: any) {
-      return failureResult(`Action "${actionName}" failed: ${e.message}`)
     }
   }
 
-  // Legacy methods for backward compatibility
-  private async defaultConfirmation(message: string): Promise<boolean> {
-    return window.confirm(`Sensitive operation: ${message}\n\nConfirm?`)
+  return allTabs
+}
+
+/**
+ * Switch to specific tab
+ */
+export async function switchToTab(tabId: number): Promise<void> {
+  await chrome.tabs.update(tabId, {active: true})
+  const currentWindow = await chrome.windows.getCurrent({populate: true})
+  await chrome.windows.update(currentWindow.id!, {focused: true})
+}
+
+/**
+ * Close specific tab
+ */
+export async function closeTab(tabId: number): Promise<void> {
+  await chrome.tabs.remove(tabId)
+}
+
+/**
+ * Create new tab
+ */
+export async function createNewTab(url?: string): Promise<number> {
+  const newTab = await chrome.tabs.create({url: url || 'chrome://new'})
+  return newTab.id!
+}
+
+// ==================== Runtime Domain ====================
+
+/**
+ * Execute JavaScript in page context
+ */
+export async function evaluateScript(tabId: number, expression: string, returnByValue = true): Promise<any> {
+  const result = await sendCommand(tabId, 'Runtime.evaluate', {expression, returnByValue})
+  return result.result?.value
+}
+
+// ==================== Page Domain ====================
+
+/**
+ * Navigate to URL
+ */
+export async function navigateTo(tabId: number, url: string): Promise<void> {
+  await sendCommand(tabId, 'Page.navigate', {url})
+}
+
+/**
+ * Reload current page
+ */
+export async function reloadPage(tabId: number): Promise<void> {
+  await sendCommand(tabId, 'Page.reload')
+}
+
+/**
+ * Capture screenshot
+ */
+export async function captureScreenshot(tabId: number, format: 'png' | 'jpeg' = 'png', quality?: number): Promise<string> {
+  const params: any = {format}
+  if (format === 'jpeg' && quality) {
+    params.quality = quality
+  }
+  const result = await sendCommand(tabId, 'Page.captureScreenshot', params)
+  return result.data
+}
+
+// ==================== Input Domain ====================
+
+/**
+ * Dispatch mouse event
+ */
+export async function dispatchMouseEvent(tabId: number, type: string, x: number, y: number, options: Record<string, any> = {}): Promise<void> {
+  await sendCommand(tabId, 'Input.dispatchMouseEvent', {type, x, y, ...options})
+}
+
+/**
+ * Dispatch keyboard event
+ */
+export async function dispatchKeyEvent(tabId: number, type: string, keyInfo: Record<string, any>): Promise<void> {
+  await sendCommand(tabId, 'Input.dispatchKeyEvent', {type, ...keyInfo})
+}
+
+/**
+ * Insert text
+ */
+export async function insertText(tabId: number, text: string): Promise<void> {
+  await sendCommand(tabId, 'Input.insertText', {text})
+}
+
+// ==================== Emulation Domain ====================
+
+/**
+ * Set viewport size
+ */
+export async function setViewport(tabId: number, width: number, height: number): Promise<void> {
+  await sendCommand(tabId, 'Emulation.setDeviceMetricsOverride', {
+    width, height, deviceScaleFactor: 1, mobile: false
+  })
+}
+
+// ==================== High-level Helper Functions ====================
+
+/**
+ * Get HTML content from page or specific element
+ */
+export async function getHTML(tabId: number, selector?: string): Promise<string> {
+  const expression = selector
+      ? `document.querySelector(${JSON.stringify(selector)})?.outerHTML`
+      : 'document.documentElement.outerHTML'
+  return await evaluateScript(tabId, expression)
+}
+
+/**
+ * Get element center coordinates
+ */
+export async function getElementCenter(tabId: number, selector: string): Promise<{ x: number; y: number } | null> {
+  const expression = `
+    (function() {
+      const el = document.querySelector(${JSON.stringify(selector)});
+      if (!el) return null;
+      const rect = el.getBoundingClientRect();
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    })()
+  `
+  return await evaluateScript(tabId, expression)
+}
+
+/**
+ * Click on element
+ */
+export async function clickElement(tabId: number, selector: string): Promise<void> {
+  const coords = await getElementCenter(tabId, selector)
+  if (!coords) throw new Error(`Element not found: ${selector}`)
+
+  await dispatchMouseEvent(tabId, 'mousePressed', coords.x, coords.y, {button: 'left', clickCount: 1})
+  await dispatchMouseEvent(tabId, 'mouseReleased', coords.x, coords.y, {button: 'left', clickCount: 1})
+}
+
+/**
+ * Double click on element
+ */
+export async function doubleClickElement(tabId: number, selector: string): Promise<void> {
+  const coords = await getElementCenter(tabId, selector)
+  if (!coords) throw new Error(`Element not found: ${selector}`)
+
+  await dispatchMouseEvent(tabId, 'mousePressed', coords.x, coords.y, {button: 'left', clickCount: 2})
+  await dispatchMouseEvent(tabId, 'mouseReleased', coords.x, coords.y, {button: 'left', clickCount: 2})
+}
+
+/**
+ * Right click on element
+ */
+export async function rightClickElement(tabId: number, selector: string): Promise<void> {
+  const coords = await getElementCenter(tabId, selector)
+  if (!coords) throw new Error(`Element not found: ${selector}`)
+
+  await dispatchMouseEvent(tabId, 'mousePressed', coords.x, coords.y, {button: 'right', clickCount: 1})
+  await dispatchMouseEvent(tabId, 'mouseReleased', coords.x, coords.y, {button: 'right', clickCount: 1})
+}
+
+/**
+ * Hover over element
+ */
+export async function hoverElement(tabId: number, selector: string): Promise<void> {
+  const coords = await getElementCenter(tabId, selector)
+  if (!coords) throw new Error(`Element not found: ${selector}`)
+
+  await dispatchMouseEvent(tabId, 'mouseMoved', coords.x, coords.y)
+}
+
+/**
+ * Scroll page or element
+ */
+export async function scrollPage(tabId: number, deltaX: number, deltaY: number, x = 400, y = 300): Promise<void> {
+  await dispatchMouseEvent(tabId, 'mouseWheel', x, y, {deltaX, deltaY})
+}
+
+/**
+ * Type text into current focused element
+ */
+export async function typeText(tabId: number, text: string): Promise<void> {
+  await insertText(tabId, text)
+}
+
+/**
+ * Press keyboard key
+ */
+export async function pressKey(tabId: number, key: string): Promise<void> {
+  const keyMap: Record<string, { key: string; code: string; windowsVirtualKeyCode: number }> = {
+    'Enter': {key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13},
+    'Tab': {key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9},
+    'Escape': {key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27},
+    'Backspace': {key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8},
+    'Delete': {key: 'Delete', code: 'Delete', windowsVirtualKeyCode: 46},
+    'ArrowUp': {key: 'ArrowUp', code: 'ArrowUp', windowsVirtualKeyCode: 38},
+    'ArrowDown': {key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40},
+    'ArrowLeft': {key: 'ArrowLeft', code: 'ArrowLeft', windowsVirtualKeyCode: 37},
+    'ArrowRight': {key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39}
   }
 
-  private async defaultTakeover(message: string): Promise<void> {
-    alert(`${message}\n\nClick OK after completing manual operation.`)
+  const info = keyMap[key] || {key, code: key, windowsVirtualKeyCode: 0}
+  await dispatchKeyEvent(tabId, 'keyDown', info)
+  await dispatchKeyEvent(tabId, 'keyUp', info)
+}
+
+/**
+ * Focus on element
+ */
+export async function focusElement(tabId: number, selector: string): Promise<void> {
+  const expression = `document.querySelector(${JSON.stringify(selector)})?.focus()`
+  await evaluateScript(tabId, expression)
+}
+
+/**
+ * Clear input field
+ */
+export async function clearElement(tabId: number, selector: string): Promise<void> {
+  const expression = `
+    (function() {
+      const el = document.querySelector(${JSON.stringify(selector)});
+      if (el) { el.value = ''; el.dispatchEvent(new Event('input', { bubbles: true })); }
+    })()
+  `
+  await evaluateScript(tabId, expression)
+}
+
+/**
+ * Select option in dropdown
+ */
+export async function selectOption(tabId: number, selector: string, value: string): Promise<void> {
+  const expression = `
+    (function() {
+      const el = document.querySelector(${JSON.stringify(selector)});
+      if (el) { el.value = ${JSON.stringify(value)}; el.dispatchEvent(new Event('change', { bubbles: true })); }
+    })()
+  `
+  await evaluateScript(tabId, expression)
+}
+
+/**
+ * Get text content of element
+ */
+export async function getElementText(tabId: number, selector: string): Promise<string> {
+  const expression = `document.querySelector(${JSON.stringify(selector)})?.innerText`
+  return await evaluateScript(tabId, expression)
+}
+
+/**
+ * Get attribute value of element
+ */
+export async function getElementAttribute(tabId: number, selector: string, attribute: string): Promise<string | null> {
+  const expression = `document.querySelector(${JSON.stringify(selector)})?.getAttribute(${JSON.stringify(attribute)})`
+  return await evaluateScript(tabId, expression)
+}
+
+/**
+ * Wait for element to appear
+ */
+export async function waitForElement(tabId: number, selector: string, timeout = 10000): Promise<void> {
+  const startTime = Date.now()
+  while (Date.now() - startTime < timeout) {
+    const expression = `!!document.querySelector(${JSON.stringify(selector)})`
+    const found = await evaluateScript(tabId, expression)
+    if (found) return
+
+    await new Promise(resolve => setTimeout(resolve, 100))
+  }
+  throw new Error(`Timeout waiting for: ${selector}`)
+}
+
+/**
+ * Drag and drop from source element to target element
+ */
+export async function dragDrop(tabId: number, sourceSelector: string, targetSelector: string): Promise<void> {
+  const source = await getElementCenter(tabId, sourceSelector)
+  const target = await getElementCenter(tabId, targetSelector)
+
+  if (!source) throw new Error(`Source not found: ${sourceSelector}`)
+  if (!target) throw new Error(`Target not found: ${targetSelector}`)
+
+  await dispatchMouseEvent(tabId, 'mousePressed', source.x, source.y, {button: 'left'})
+  await dispatchMouseEvent(tabId, 'mouseMoved', target.x, target.y)
+  await dispatchMouseEvent(tabId, 'mouseReleased', target.x, target.y, {button: 'left'})
+}
+
+// ==================== Legacy Functions for Compatibility ====================
+
+/**
+ * Get current page info (URL, title, HTML) - Legacy function
+ */
+export async function getPageInfo(): Promise<PageInfo> {
+  const tabId = await getActiveTabId()
+  await attachDebugger(tabId)
+  const html = await getHTML(tabId)
+  const [tab] = await chrome.tabs.query({active: true, currentWindow: true})
+
+  return {
+    url: tab?.url || '',
+    title: tab?.title || '',
+    html: html || ''
   }
 }

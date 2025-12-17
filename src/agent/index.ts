@@ -6,12 +6,12 @@ import type {AgentConfig, Message, ModelConfig, StepResult} from './types'
 import {MessageBuilder, ModelClient} from './model'
 import {CDPActionHandler, getPageInfo} from './cdp'
 import {finishAction, parseAction} from './actions'
-import {prompts} from '../config/prompts'
+// import {prompts} from '../config/prompts' // Not used in current chat mode
 
 const defaultAgentConfig: AgentConfig = {
     maxSteps: 50,
     verbose: true,
-    systemPrompt: prompts
+    systemPrompt: 'Classic mode not currently used' // Placeholder - classic agent not active
 }
 
 export interface AgentCallbacks {

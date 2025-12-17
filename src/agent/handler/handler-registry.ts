@@ -4,7 +4,8 @@
  */
 
 import type {ActionHandler} from './base-handler'
-import {BackHandler, ForwardHandler, NavigateHandler, NewTabHandler, RefreshHandler} from './navigation-handler'
+import {BackHandler, ForwardHandler, NavigateHandler, RefreshHandler} from './navigation-handler'
+import {TabHandler} from './tab-handler'
 
 import {
     ClearHandler,
@@ -27,14 +28,7 @@ import {
     GetTextHandler
 } from './data-handler'
 
-import {
-    CloseTabHandler,
-    ScreenshotHandler,
-    SwitchTabHandler,
-    WaitForElementHandler,
-    WaitForNavigationHandler,
-    WaitHandler
-} from './control-handler'
+import {ScreenshotHandler, WaitForElementHandler, WaitForNavigationHandler, WaitHandler} from './control-handler'
 
 export class HandlerRegistry {
     private handlers = new Map<string, ActionHandler>()
@@ -87,7 +81,7 @@ export class HandlerRegistry {
         this.register(new BackHandler())
         this.register(new ForwardHandler())
         this.register(new RefreshHandler())
-        this.register(new NewTabHandler())
+        this.register(new TabHandler())
 
         // Interaction handlers
         this.register(new ClickHandler())
@@ -113,8 +107,6 @@ export class HandlerRegistry {
         this.register(new WaitForElementHandler())
         this.register(new WaitForNavigationHandler())
         this.register(new ScreenshotHandler())
-        this.register(new SwitchTabHandler())
-        this.register(new CloseTabHandler())
     }
 
     /**

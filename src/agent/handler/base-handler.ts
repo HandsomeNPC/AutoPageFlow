@@ -4,7 +4,16 @@
  */
 
 import type {ActionResult} from '../types'
-import type {CDPExecutor} from '../cdp'
+
+export interface TabInfo {
+    tabId: number
+    title: string
+    url: string
+    active: boolean
+    windowId: number
+}
+
+export type {TabInfo}
 
 export interface ActionHandler {
     readonly name: string
@@ -13,7 +22,7 @@ export interface ActionHandler {
     /**
      * Execute the action with given parameters
      */
-    execute(cdp: CDPExecutor, params: Record<string, any>): Promise<ActionResult>
+    execute(tabId: number, params: Record<string, any>, context?: { tabInfo?: TabInfo[] }): Promise<ActionResult>
 
     /**
      * Validate action parameters
@@ -30,7 +39,9 @@ export abstract class BaseActionHandler implements ActionHandler {
     abstract readonly name: string
     abstract readonly description: string
 
-    abstract execute(cdp: CDPExecutor, params: Record<string, any>): Promise<ActionResult>
+    abstract execute(tabId: number, params: Record<string, any>, context?: {
+        tabInfo?: TabInfo[]
+    }): Promise<ActionResult>
 
     validate(params: Record<string, any>): boolean | string {
         return true // Default implementation allows all parameters
