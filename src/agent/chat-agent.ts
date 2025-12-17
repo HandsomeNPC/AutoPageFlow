@@ -239,9 +239,9 @@ export class ChatBrowserAgent {
             // 解析响应
             const parsed = this.parseResponse(response.rawContent)
 
-            if (parsed.thinking) {
-                this.onThinking?.(parsed.thinking)
-            }
+            // 确保思考过程始终被触发，即使为空也要显示
+            const thinkingContent = parsed.thinking || '正在分析当前页面并制定执行计划...'
+            this.onThinking?.(thinkingContent)
 
             const stepResult: ChatStepResult = {
                 success: true,

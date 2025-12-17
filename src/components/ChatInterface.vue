@@ -30,15 +30,17 @@
               </svg>
             </div>
             <div class="content-wrapper">
-              <!-- 思考过程 -->
-              <div v-if="message.thinking" class="thinking">
+              <!-- 思考过程 - 始终显示（如果没有思考内容则显示默认） -->
+              <div v-if="message.thinking || message.action" class="thinking">
                 <div class="thinking-label">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
                     <path d="M12 3L2 12H8V21L16 12H10V3Z" fill="#9CA3AF"/>
                   </svg>
-                  思考过程
+                  💭 思考过程
                 </div>
-                <div class="thinking-content">{{ message.thinking }}</div>
+                <div class="thinking-content">
+                  {{ message.thinking || '正在分析当前页面...' }}
+                </div>
               </div>
 
               <!-- 回答内容 -->
@@ -296,6 +298,11 @@ const updateMessageStatus = (messageId: string, status: string, action?: any) =>
   }
 }
 
+// 获取消息（外部调用）
+const getMessage = (messageId: string) => {
+  return messages.value.find(m => m.id === messageId)
+}
+
 // 添加思考过程（外部调用）
 const addThinking = (messageId: string, thinking: string) => {
   const message = messages.value.find(m => m.id === messageId)
@@ -335,6 +342,7 @@ defineExpose({
   addAssistantResponse,
   updateMessageStatus,
   addThinking,
+  getMessage,
   clearMessages
 })
 </script>
@@ -441,27 +449,30 @@ defineExpose({
 }
 
 .thinking {
-  background: #f0f9ff;
-  border: 1px solid #e0f2fe;
+  background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+  border: 1px solid #0ea5e9;
   border-radius: 8px;
-  padding: 8px 12px;
+  padding: 12px 16px;
   margin-bottom: 8px;
+  box-shadow: 0 1px 3px rgba(14, 165, 233, 0.1);
 }
 
 .thinking-label {
   display: flex;
   align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  color: #0369a1;
-  margin-bottom: 4px;
-  font-weight: 500;
+  gap: 6px;
+  font-size: 13px;
+  color: #0c4a6e;
+  margin-bottom: 6px;
+  font-weight: 600;
 }
 
 .thinking-content {
-  font-size: 13px;
-  color: #0c4a6e;
-  line-height: 1.4;
+  font-size: 14px;
+  color: #075985;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 .action-status {

@@ -77,6 +77,11 @@ function createAgent(): ChatBrowserAgent {
       if (currentAssistantMessage && chatInterfaceRef.value) {
         // 更新思考过程到当前助手消息
         chatInterfaceRef.value.addThinking(currentAssistantMessage.id, thinking)
+        // 同时更新消息内容为思考过程，确保用户能看到实时思考
+        const message = chatInterfaceRef.value.getMessage(currentAssistantMessage.id)
+        if (message) {
+          message.content = '💭 思考中...'
+        }
       }
     },
     onAction: (action: Record<string, any>) => {
@@ -133,20 +138,45 @@ async function handleSendMessage(message: string) {
   }
 
   try {
-    const agent = createAgent()
-    currentAssistantMessage = {
-      id: Date.now().toString() // 临时ID，实际应该由ChatInterface生成
+    // 创建初始的助手消息用于显示思考过程和执行状态
+    if (chatInterfaceRef.value) {
+      currentAssistantMessage = chatInterfaceRef.value.addAssistantResponse(
+          '🤔 正在思考如何执行您的指令...',
+          '', // 初始思考过程为空，会通过回调更新
+          {initial: true}
+      )
     }
+
+    const agent = createAgent()
 
     // 异步执行任务
     agent.runTask(message).catch((error) => {
       console.error('Task execution failed:', error)
+      if (chatInterfaceRef.value && currentAssistantMessage) {
+        chatInterfaceRef.value.updateMessageStatus(
+            currentAssistantMessage.id,
+            'error',
+            {error: true}
+        )
+        chatInterfaceRef.value.addAssistantResponse(
+            `❌ 任务执行失败：${error.message}`,
+            '',
+            {error: true}
+        )
+      }
       ElMessage.error('任务执行失败：' + error.message)
       currentAssistantMessage = null
     })
 
   } catch (error) {
     console.error('Failed to handle message:', error)
+    if (chatInterfaceRef.value) {
+      chatInterfaceRef.value.addAssistantResponse(
+          `❌ 发送消息失败：${error}`,
+          '',
+          {error: true}
+      )
+    }
     ElMessage.error('发送消息失败：' + error)
     currentAssistantMessage = null
   }
