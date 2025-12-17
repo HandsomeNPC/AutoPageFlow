@@ -30,8 +30,8 @@
               </svg>
             </div>
             <div class="content-wrapper">
-              <!-- 思考过程 - 始终显示（如果没有思考内容则显示默认） -->
-              <div v-if="message.thinking || message.action" class="thinking">
+              <!-- 思考过程 - 只在思考中显示 -->
+              <div v-if="message.isThinking && message.thinking" class="thinking">
                 <div class="thinking-label">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
                     <path d="M12 3L2 12H8V21L16 12H10V3Z" fill="#9CA3AF"/>
@@ -39,23 +39,12 @@
                   💭 思考过程
                 </div>
                 <div class="thinking-content">
-                  {{ message.thinking || '正在分析当前页面...' }}
+                  {{ message.thinking }}
                 </div>
               </div>
 
-              <!-- 回答内容 -->
-              <div class="text">{{ message.content }}</div>
-
-              <!-- 执行状态 -->
-              <div v-if="message.action" class="action-status">
-                <div class="action-info">
-                  <span class="action-label">执行操作:</span>
-                  <code class="action-code">{{ formatAction(message.action) }}</code>
-                </div>
-                <div v-if="message.status" :class="['status', message.status]">
-                  {{ getStatusText(message.status) }}
-                </div>
-              </div>
+              <!-- 回答内容 - 只在非思考状态或无思考内容时显示 -->
+              <div v-if="!message.isThinking" class="text">{{ message.content }}</div>
             </div>
           </div>
 
@@ -142,8 +131,7 @@ interface Message {
   role: 'user' | 'assistant' | 'system'
   content: string
   thinking?: string
-  action?: any
-  status?: 'success' | 'error' | 'pending'
+  isThinking?: boolean
   timestamp: number
 }
 
@@ -189,25 +177,6 @@ const formatTime = (timestamp: number) => {
   })
 }
 
-// 格式化操作显示
-const formatAction = (action: any) => {
-  if (!action) return ''
-  if (typeof action === 'string') return action
-  if (action.do) {
-    return `${action.do}(${JSON.stringify(action.args || {})})`
-  }
-  return JSON.stringify(action)
-}
-
-// 获取状态文本
-const getStatusText = (status: string) => {
-  const statusMap = {
-    success: '✅ 执行成功',
-    error: '❌ 执行失败',
-    pending: '⏳ 执行中...'
-  }
-  return statusMap[status as keyof typeof statusMap] || status
-}
 
 // 添加消息
 const addMessage = (message: Omit<Message, 'id' | 'timestamp'>) => {
@@ -289,15 +258,6 @@ const handleKeyDown = (event: KeyboardEvent) => {
   }
 }
 
-// 更新消息状态（外部调用）
-const updateMessageStatus = (messageId: string, status: string, action?: any) => {
-  const message = messages.value.find(m => m.id === messageId)
-  if (message) {
-    message.status = status
-    if (action) message.action = action
-  }
-}
-
 // 获取消息（外部调用）
 const getMessage = (messageId: string) => {
   return messages.value.find(m => m.id === messageId)
@@ -308,17 +268,27 @@ const addThinking = (messageId: string, thinking: string) => {
   const message = messages.value.find(m => m.id === messageId)
   if (message) {
     message.thinking = thinking
+    message.isThinking = true
+  }
+}
+
+// 完成思考并显示最终消息
+const finishThinking = (messageId: string, content: string) => {
+  const message = messages.value.find(m => m.id === messageId)
+  if (message) {
+    message.isThinking = false
+    message.content = content
+    message.thinking = undefined
   }
 }
 
 // 添加助手回复
-const addAssistantResponse = (content: string, thinking?: string, action?: any) => {
+const addAssistantResponse = (content: string, thinking?: string) => {
   return addMessage({
     role: 'assistant',
     content,
     thinking,
-    action,
-    status: action ? 'pending' : undefined
+    isThinking: !!thinking
   })
 }
 
@@ -340,8 +310,8 @@ onMounted(() => {
 defineExpose({
   addMessage,
   addAssistantResponse,
-  updateMessageStatus,
   addThinking,
+  finishThinking,
   getMessage,
   clearMessages
 })
@@ -475,50 +445,6 @@ defineExpose({
   word-break: break-word;
 }
 
-.action-status {
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid #f3f4f6;
-}
-
-.action-info {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 4px;
-}
-
-.action-label {
-  font-size: 12px;
-  color: #6b7280;
-  font-weight: 500;
-}
-
-.action-code {
-  background: #f3f4f6;
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-size: 12px;
-  color: #374151;
-  font-family: 'Monaco', 'Menlo', monospace;
-}
-
-.status {
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.status.success {
-  color: #059669;
-}
-
-.status.error {
-  color: #dc2626;
-}
-
-.status.pending {
-  color: #d97706;
-}
 
 .timestamp {
   font-size: 11px;

@@ -109,49 +109,27 @@ function createAgent(): ChatBrowserAgent {
       if (currentAssistantMessage && chatInterfaceRef.value) {
         // 更新思考过程到当前助手消息
         chatInterfaceRef.value.addThinking(currentAssistantMessage.id, thinking)
-        // 同时更新消息内容为思考过程，确保用户能看到实时思考
-        const message = chatInterfaceRef.value.getMessage(currentAssistantMessage.id)
-        if (message) {
-          message.content = '💭 思考中...'
-        }
       }
     },
-      // onAction
-      (action: Record<string, any>) => {
-      if (currentAssistantMessage && chatInterfaceRef.value) {
-        // 更新操作状态到当前助手消息
-        chatInterfaceRef.value.updateMessageStatus(currentAssistantMessage.id, 'pending', action)
-      }
-    },
-      // onStepComplete
-      (result: any) => {
-      if (currentAssistantMessage && chatInterfaceRef.value) {
-        chatInterfaceRef.value.updateMessageStatus(
-            currentAssistantMessage.id,
-            result.finished ? 'success' : 'error',
-            result
-        )
-      }
-    },
+      // onAction - 不再需要显示执行操作状态
+      () => {
+      },
+      // onStepComplete - 不再需要显示步骤完成状态
+      () => {
+      },
       // onTaskComplete
       (message: string) => {
-      if (chatInterfaceRef.value) {
-        chatInterfaceRef.value.addAssistantResponse(
-            `✅ 任务完成：${message}`,
-            '',
-            {finish: true}
-        )
+        if (currentAssistantMessage && chatInterfaceRef.value) {
+          // 完成思考，显示最终结果
+          chatInterfaceRef.value.finishThinking(currentAssistantMessage.id, `✅ ${message}`)
       }
       currentAssistantMessage = null
     },
       // onError
       (error: Error) => {
-      if (chatInterfaceRef.value) {
-        chatInterfaceRef.value.addAssistantResponse(
-            `❌ 执行出错：${error.message}`,
-            '',
-            {error: true}
-        )
+        if (currentAssistantMessage && chatInterfaceRef.value) {
+          // 显示错误信息
+          chatInterfaceRef.value.finishThinking(currentAssistantMessage.id, `❌ 执行出错：${error.message}`)
       }
       currentAssistantMessage = null
     }
@@ -170,12 +148,11 @@ async function handleSendMessage(message: string) {
   }
 
   try {
-    // 创建初始的助手消息用于显示思考过程和执行状态
+    // 创建初始的助手消息用于显示思考过程
     if (chatInterfaceRef.value) {
       currentAssistantMessage = chatInterfaceRef.value.addAssistantResponse(
-          '🤔 正在思考如何执行您的指令...',
-          '', // 初始思考过程为空，会通过回调更新
-          {initial: true}
+          '', // 空内容，等待thinking更新
+          '正在思考如何执行您的指令...' // 初始thinking内容
       )
     }
 
@@ -185,15 +162,9 @@ async function handleSendMessage(message: string) {
     agent.runTask(message).catch((error) => {
       console.error('Task execution failed:', error)
       if (chatInterfaceRef.value && currentAssistantMessage) {
-        chatInterfaceRef.value.updateMessageStatus(
+        chatInterfaceRef.value.finishThinking(
             currentAssistantMessage.id,
-            'error',
-            {error: true}
-        )
-        chatInterfaceRef.value.addAssistantResponse(
-            `❌ 任务执行失败：${error.message}`,
-            '',
-            {error: true}
+            `❌ 任务执行失败：${error.message}`
         )
       }
       ElMessage.error('任务执行失败：' + error.message)
