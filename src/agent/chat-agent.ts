@@ -54,22 +54,20 @@ export class ChatBrowserAgent {
     private lastAction = ''
 
     // 回调函数
-    private onThinking?: (thinking: string) => void
-    private onAction?: (action: Record<string, any>) => void
-    private onStepComplete?: (result: ChatStepResult) => void
-    private onTaskComplete?: (message: string) => void
-    private onError?: (error: Error) => void
+    private readonly onThinking?: (thinking: string) => void
+    private readonly onAction?: (action: Record<string, any>) => void
+    private readonly onStepComplete?: (result: ChatStepResult) => void
+    private readonly onTaskComplete?: (message: string) => void
+    private readonly onError?: (error: Error) => void
 
     constructor(
         modelConfig: Partial<ModelConfig> = {},
         agentConfig: Partial<ChatAgentConfig> = {},
-        callbacks: {
-            onThinking?: (thinking: string) => void
-            onAction?: (action: Record<string, any>) => void
-            onStepComplete?: (result: ChatStepResult) => void
-            onTaskComplete?: (message: string) => void
-            onError?: (error: Error) => void
-        } = {}
+        onThinking?: (thinking: string) => void,
+        onAction?: (action: Record<string, any>) => void,
+        onStepComplete?: (result: ChatStepResult) => void,
+        onTaskComplete?: (message: string) => void,
+        onError?: (error: Error) => void
     ) {
         this.modelClient = new ModelClient(modelConfig)
         this.config = {
@@ -79,11 +77,11 @@ export class ChatBrowserAgent {
             ...agentConfig
         }
 
-        this.onThinking = callbacks.onThinking
-        this.onAction = callbacks.onAction
-        this.onStepComplete = callbacks.onStepComplete
-        this.onTaskComplete = callbacks.onTaskComplete
-        this.onError = callbacks.onError
+        this.onThinking = onThinking
+        this.onAction = onAction
+        this.onStepComplete = onStepComplete
+        this.onTaskComplete = onTaskComplete
+        this.onError = onError
 
         this.actionExecutor = new ActionExecutor()
     }
