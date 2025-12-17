@@ -8,9 +8,12 @@
     "debugger",
     "tabs",
     "sidePanel",
-    "activeTab"
+    "activeTab",
+    "storage"
   ],
   "host_permissions": [
+    "https://api.openai.com/*",
+    "https://api.anthropic.com/*",
     "<all_urls>"
   ],
   "background": {
