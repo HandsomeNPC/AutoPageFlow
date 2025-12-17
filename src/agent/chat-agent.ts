@@ -8,7 +8,7 @@ import {buildSystemPrompt} from '../config/prompts'
 import {ModelClient} from './model'
 import {doAction} from './actions'
 import {type TabInfo} from './handler'
-import {getAllTabsInfo} from './handler/tab-handler'
+import {getAllTabsInfo} from './handler/tab'
 // Import handlers to register them
 import './handler/handler-registry'
 

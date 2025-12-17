@@ -23,9 +23,9 @@ export async function getAllTabsInfo(): Promise<TabInfo[]> {
 }
 
 /**
- * 创建新标签页
+ * Tab_New: 创建新标签页
  */
-export async function createNewTab(url?: string): Promise<number> {
+export async function newTab(url?: string): Promise<number> {
     try {
         const tab = await chrome.tabs.create({
             url: url || undefined,
@@ -39,7 +39,7 @@ export async function createNewTab(url?: string): Promise<number> {
 }
 
 /**
- * 导航到指定URL
+ * Tab_Navigate: 在指定标签页导航到URL
  */
 export async function navigateToUrl(tabId: number, url: string): Promise<void> {
     try {
@@ -51,9 +51,21 @@ export async function navigateToUrl(tabId: number, url: string): Promise<void> {
 }
 
 /**
- * 切换到指定标签页
+ * Tab_Close: 关闭指定标签页
  */
-export async function switchToTabById(tabId: number): Promise<void> {
+export async function closeTab(tabId: number): Promise<void> {
+    try {
+        await chrome.tabs.remove(tabId)
+    } catch (error) {
+        console.error(`Failed to close tab ${tabId}:`, error)
+        throw error
+    }
+}
+
+/**
+ * Tab_Switch: 切换到指定标签页
+ */
+export async function switchToTab(tabId: number): Promise<void> {
     try {
         // 先激活标签页
         await chrome.tabs.update(tabId, {active: true})
@@ -68,3 +80,28 @@ export async function switchToTabById(tabId: number): Promise<void> {
         throw error
     }
 }
+
+/**
+ * Tab_GetHTML: 获取指定标签页的HTML内容
+ */
+export async function getTabHTML(tabId: number): Promise<string> {
+    try {
+        // 使用脚本执行来获取HTML
+        const results = await chrome.scripting.executeScript({
+            target: {tabId},
+            func: () => {
+                return document.documentElement.outerHTML
+            }
+        })
+
+        if (results && results.length > 0) {
+            return results[0].result as string
+        } else {
+            throw new Error('No result returned from script execution')
+        }
+    } catch (error) {
+        console.error(`Failed to get HTML from tab ${tabId}:`, error)
+        throw error
+    }
+}
+
