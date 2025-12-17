@@ -23,59 +23,29 @@ export class ModelClient {
      * Send a request to the AI model
      */
     async request(messages: Message[]): Promise<ModelResponse> {
-        if (!this.config.apiKey) {
-            throw new Error('API Key is required')
-        }
-
-        console.log('Sending API request to:', this.config.baseUrl)
-        console.log('Model:', this.config.modelName)
-        console.log('Messages count:', messages.length)
-
-        try {
-            const response = await fetch(`${this.config.baseUrl}/chat/completions`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${this.config.apiKey}`
-                },
-                body: JSON.stringify({
-                    model: this.config.modelName,
-                    messages: messages,
-                    max_tokens: this.config.maxTokens,
-                    temperature: this.config.temperature,
-                    stream: false
-                })
+        const response = await fetch(`${this.config.baseUrl}/chat/completions`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${this.config.apiKey}`
+            },
+            body: JSON.stringify({
+                model: this.config.modelName,
+                messages: messages,
+                max_tokens: this.config.maxTokens,
+                temperature: this.config.temperature,
+                stream: false
             })
+        })
 
-            console.log('Response status:', response.status)
-            console.log('Response headers:', Object.fromEntries(response.headers.entries()))
+        const data = await response.json()
+        const content = data.choices[0].message?.content || ''
+        const {thinking, action} = this.parseResponse(content)
 
-            if (!response.ok) {
-                const errorText = await response.text()
-                console.error('API Error Response:', errorText)
-                throw new Error(`API request failed: ${response.status} ${response.statusText}. Details: ${errorText}`)
-            }
-
-            const data = await response.json()
-            console.log('API Response data:', data)
-
-            if (!data.choices || !data.choices[0]) {
-                throw new Error('Invalid API response: no choices returned')
-            }
-
-            const content = data.choices[0].message?.content || ''
-            console.log('Generated content length:', content.length)
-
-            const {thinking, action} = this.parseResponse(content)
-
-            return {
-                thinking,
-                action,
-                rawContent: content
-            }
-        } catch (error) {
-            console.error('Model request error:', error)
-            throw error
+        return {
+            thinking,
+            action,
+            rawContent: content
         }
     }
 
@@ -118,12 +88,6 @@ export class ModelClient {
         this.config = {...this.config, ...config}
     }
 
-    /**
-     * Get current configuration
-     */
-    getConfig(): ModelConfig {
-        return {...this.config}
-    }
 }
 
 /**
