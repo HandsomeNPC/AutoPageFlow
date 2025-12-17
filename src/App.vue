@@ -8,9 +8,9 @@ import type {ModelConfig} from './agent/types'
 
 // 状态管理
 const modelConfig = ref<ModelConfig>({
-  baseUrl: 'https://api.openai.com/v1',
+  baseUrl: '',
   apiKey: '',
-  modelName: 'gpt-4'
+  modelName: ''
 })
 const isConfigured = ref(false)
 const showConfigDialog = ref(false)
@@ -41,12 +41,6 @@ function handleSaveConfig(config: ModelConfig) {
   }
 }
 
-// 取消配置
-function handleCancelConfig() {
-  if (!isConfigured.value) {
-    ElMessage.warning('请先完成配置才能使用助手')
-  }
-}
 
 // 从本地存储加载配置
 function loadConfiguration() {
@@ -55,9 +49,9 @@ function loadConfiguration() {
     if (config) {
       const parsed = JSON.parse(config)
       modelConfig.value = {
-        baseUrl: parsed.baseUrl || 'https://api.openai.com/v1',
+        baseUrl: parsed.baseUrl || '',
         apiKey: parsed.apiKey || '',
-        modelName: parsed.modelName || 'gpt-4'
+        modelName: parsed.modelName || ''
       }
       checkConfiguration()
     }
@@ -231,7 +225,6 @@ onMounted(() => {
         v-model="showConfigDialog"
         :model-config="modelConfig"
         @save="handleSaveConfig"
-        @cancel="handleCancelConfig"
     />
   </div>
 </template>
