@@ -7,10 +7,7 @@ import type {AgentConfig, Message, ModelConfig} from './types'
 import {buildSystemPrompt} from '../config/prompts'
 import {ModelClient} from './model'
 import {type ChatStepResult, doAction} from './actions'
-import {type TabInfo} from './handler'
-import {getAllTabsInfo} from './handler/tab'
-// Import handlers to register them
-import './handler/handler-registry'
+import {getAllTabsInfo, type TabInfo} from './handler/tab'
 
 // 扩展消息类型以支持思考过程
 interface ChatMessage extends Message {

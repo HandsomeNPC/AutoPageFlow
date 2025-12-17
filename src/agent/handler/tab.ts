@@ -1,4 +1,12 @@
-import type {TabInfo} from './index'
+// Tab information interface
+export interface TabInfo {
+    id: number
+    title: string
+    url: string
+    active: boolean
+    windowId: number
+    index: number
+}
 
 /**
  * 获取所有标签页信息
