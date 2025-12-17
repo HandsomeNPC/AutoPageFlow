@@ -1,3 +1,38 @@
+<template>
+  <div class="app-container">
+    <!-- 主界面 -->
+    <div class="main-container">
+      <!-- 顶部栏 -->
+      <div class="header">
+        <div class="header-left">
+          <h1>🤖 AutoPageFlow</h1>
+          <div class="status-indicator" :class="{ active: currentAgent?.isActive() }">
+            <div class="status-dot"></div>
+            <span>{{ currentAgent?.isActive() ? '运行中' : '就绪' }}</span>
+          </div>
+        </div>
+        <div class="header-right">
+          <el-button @click="handleReconfigure" type="primary" :icon="Setting">
+            配置
+          </el-button>
+        </div>
+      </div>
+
+      <!-- 对话界面 -->
+      <div class="chat-container">
+        <ChatInterface ref="chatInterfaceRef" @send-message="handleSendMessage"/>
+      </div>
+    </div>
+
+    <!-- 配置弹框 -->
+    <ConfigDialog
+        v-model="showConfigDialog"
+        :model-config="modelConfig"
+        @save="handleSaveConfig"
+    />
+  </div>
+</template>
+
 <script setup lang="ts">
 import {onMounted, ref} from 'vue'
 import {ElMessage} from 'element-plus'
@@ -193,41 +228,6 @@ onMounted(() => {
   }
 })
 </script>
-
-<template>
-  <div class="app-container">
-    <!-- 主界面 -->
-    <div class="main-container">
-      <!-- 顶部栏 -->
-      <div class="header">
-        <div class="header-left">
-          <h1>🤖 AutoPageFlow</h1>
-          <div class="status-indicator" :class="{ active: currentAgent?.isActive() }">
-            <div class="status-dot"></div>
-            <span>{{ currentAgent?.isActive() ? '运行中' : '就绪' }}</span>
-          </div>
-        </div>
-        <div class="header-right">
-          <el-button @click="handleReconfigure" type="primary" :icon="Setting">
-            配置
-          </el-button>
-        </div>
-      </div>
-
-      <!-- 对话界面 -->
-      <div class="chat-container">
-        <ChatInterface ref="chatInterfaceRef" @send-message="handleSendMessage"/>
-      </div>
-    </div>
-
-    <!-- 配置弹框 -->
-    <ConfigDialog
-        v-model="showConfigDialog"
-        :model-config="modelConfig"
-        @save="handleSaveConfig"
-    />
-  </div>
-</template>
 
 <style scoped>
 .app-container {
