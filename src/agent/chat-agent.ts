@@ -6,10 +6,8 @@
 import type {AgentConfig, Message, ModelConfig, StepResult} from './types'
 import {buildSystemPrompt} from '../config/prompts'
 import {ModelClient} from './model'
-import {parseAction} from './actions'
 import {ActionExecutor} from './action-executor'
 import {type TabInfo} from './handler'
-import {getActiveTab} from './handler/chrome-api'
 // Import handlers to register them
 import './handler/handler-registry'
 
@@ -162,111 +160,30 @@ export class ChatBrowserAgent {
         this.stepCount++
 
         try {
-            // 获取当前页面信息和所有标签页信息
-            let pageInfo: Record<string, any> = {}
-            let tabsInfo: string = ''
-            try {
-                // 获取当前活跃标签页
-                const currentTab = await getActiveTab()
-                if (currentTab) {
-                    pageInfo = {
-                        title: currentTab.title || '未知',
-                        url: currentTab.url || '未知',
-                        id: currentTab.id
-                    }
-                }
+            // 构建用户消息并添加到上下文
+            await this.buildAndAddUserMessage(userInput)
 
-                // 获取所有标签页信息（限制数量以避免token过多）
-                this.tabInfo = await this.actionExecutor.getAllTabs()
-                const maxTabs = 5 // 最多显示5个标签页
-                const displayTabs = this.tabInfo.slice(0, maxTabs)
-                tabsInfo = displayTabs.map(tab =>
-                    `Tab ${tab.id}: ${tab.title || 'Untitled'} (${tab.url}) - Active: ${tab.active}`
-                ).join('\n')
-
-                if (this.tabInfo.length > maxTabs) {
-                    tabsInfo += `\n... 还有 ${this.tabInfo.length - maxTabs} 个标签页`
-                }
-            } catch (error) {
-                console.warn('Failed to get page/tab info:', error)
-            }
-
-            // 构建用户消息
-            let messageContent = userInput || ''
-
-            // 添加当前页面信息
-            if (pageInfo.title) {
-                messageContent += `\n\n当前页面信息：\n标题: ${pageInfo.title}\n网址: ${pageInfo.url || '未知'}\n标签页ID: ${pageInfo.id || '未知'}`
-            }
-
-            // 添加所有标签页信息
-            if (tabsInfo) {
-                messageContent += `\n\n当前打开的标签页：\n${tabsInfo}`
-            }
-
-            // 限制上下文长度，避免token过多
-            const maxContextLength = 10 // 最多保留10轮对话
-            if (this.context.length > maxContextLength) {
-                // 保留系统消息和最近的消息
-                const systemMessages = this.context.filter(msg => msg.role === 'system')
-                const recentMessages = this.context.slice(-maxContextLength + 1)
-                this.context = [...systemMessages, ...recentMessages]
-            }
-
-            // 检查是否有明确的任务完成信号
-            const hasFinishSignal = this.context.some(msg =>
-                msg.role === 'system' &&
-                msg.content.includes('操作执行成功') &&
-                (msg.content.includes('已成功打开') || msg.content.includes('已成功导航') || msg.content.includes('已完成'))
-            )
-
-            // 如果有成功信号且是重复的成功消息，自动完成任务
-            if (hasFinishSignal && this.stepCount > 3) {
-                const recentSystemMessages = this.context
-                    .slice(-4)
-                    .filter(msg => msg.role === 'system' && msg.content.includes('操作执行成功'))
-
-                if (recentSystemMessages.length >= 2) {
-                    return {
-                        success: true,
-                        finished: true,
-                        message: '任务已完成，检测到重复的成功执行'
-                    }
-                }
-            }
-
-            // 添加用户消息到上下文
-            this.context.push({
-                role: 'user',
-                content: messageContent,
-                timestamp: Date.now()
-            })
-
-            // 调用AI模型
-            const response = await this.modelClient.request(this.context)
-
-            // 解析响应
-            const parsed = this.parseResponse(response.rawContent)
+            // 调用AI模型并解构响应
+            const {thinking, action} = await this.modelClient.request(this.context)
 
             // 确保思考过程始终被触发，即使为空也要显示
-            const thinkingContent = parsed.thinking || '正在分析当前页面并制定执行计划...'
+            const thinkingContent = thinking || '正在分析当前页面并制定执行计划...'
             this.onThinking?.(thinkingContent)
 
             const stepResult: ChatStepResult = {
-                success: true,
-                finished: false,
-                thinking: parsed.thinking,
-                action: parsed.action,
-                pageInfo
+                success: false,
+                finished: true,
+                thinking,
+                action
             }
 
             // 执行动作
-            if (parsed.action) {
-                this.onAction?.(parsed.action)
+            if (action) {
+                this.onAction?.(action)
 
                 try {
                     // 检测重复失败的动作
-                    const actionStr = JSON.stringify(parsed.action)
+                    const actionStr = JSON.stringify(action)
                     if (actionStr === this.lastAction && !stepResult.success) {
                         this.failureCount++
                     } else {
@@ -282,7 +199,7 @@ export class ChatBrowserAgent {
                         return stepResult
                     }
 
-                    const actionResult = await this.executeAction(parsed.action)
+                    const actionResult = await this.executeAction(action)
                     stepResult.success = actionResult.success
                     stepResult.message = actionResult.message
 
@@ -309,10 +226,10 @@ export class ChatBrowserAgent {
 
             // 添加AI回复到上下文
             let assistantContent: string
-            if (parsed.action) {
-                assistantContent = `我将执行: ${JSON.stringify(parsed.action)}`
-            } else if (parsed.thinking) {
-                assistantContent = parsed.thinking
+            if (action) {
+                assistantContent = `我将执行: ${JSON.stringify(action)}`
+            } else if (thinking) {
+                assistantContent = thinking
             } else {
                 assistantContent = '无法解析动作，请重试'
             }
@@ -320,12 +237,12 @@ export class ChatBrowserAgent {
             this.context.push({
                 role: 'assistant',
                 content: assistantContent,
-                thinking: parsed.thinking,
+                thinking,
                 timestamp: Date.now()
             })
 
             // 添加执行结果反馈到上下文，这样AI能知道操作是否成功
-            if (parsed.action && stepResult.message) {
+            if (action && stepResult.message) {
                 const resultMessage = stepResult.success
                     ? `操作执行成功: ${stepResult.message}`
                     : `操作执行失败: ${stepResult.message}`
@@ -351,77 +268,6 @@ export class ChatBrowserAgent {
             this.onStepComplete?.(errorResult)
             return errorResult
         }
-    }
-
-    /**
-     * 解析AI响应
-     */
-    private parseResponse(content: string): {
-        thinking?: string
-        action?: Record<string, any>
-        content?: string
-    } {
-        const result: {
-            thinking?: string
-            action?: Record<string, any>
-            content?: string
-        } = {}
-
-        // 尝试解析思考过程
-        const thinkingMatch = content.match(/💭\s*([^💭\n]*?)(?=\n<answer>|$)/s)
-        if (thinkingMatch) {
-            result.thinking = thinkingMatch[1].trim()
-        }
-
-        // 尝试解析动作
-        const answerMatch = content.match(/<answer>\s*(.*?)\s*<\/answer>/s)
-        if (answerMatch) {
-            const actionContent = answerMatch[1].trim()
-            try {
-                result.action = parseAction(actionContent)
-            } catch (error) {
-                console.error('动作解析失败:', error)
-                // 尝试从 "我将执行: ..." 格式中提取动作
-                const execMatch = content.match(/我将执行:\s*(\{.*\}|[^.]+)/)
-                if (execMatch) {
-                    try {
-                        const actionStr = execMatch[1].trim()
-                        if (actionStr.startsWith('{')) {
-                            result.action = JSON.parse(actionStr)
-                        } else {
-                            result.action = {_metadata: 'do', action: actionStr}
-                        }
-                    } catch (parseError) {
-                        result.action = null
-                    }
-                } else {
-                    result.action = null
-                }
-            }
-        } else {
-            // 如果没有 <answer> 标签，尝试解析 "我将执行: ..." 格式
-            const execMatch = content.match(/我将执行:\s*(\{.*\}|[^.]+)/)
-            if (execMatch) {
-                try {
-                    const actionStr = execMatch[1].trim()
-                    if (actionStr === 'undefined' || actionStr === 'null') {
-                        result.action = null
-                    } else if (actionStr.startsWith('{')) {
-                        result.action = JSON.parse(actionStr)
-                    } else {
-                        result.action = {_metadata: 'do', action: actionStr}
-                    }
-                } catch (parseError) {
-                    result.action = null
-                }
-            } else {
-                result.action = null
-            }
-        }
-
-        result.content = content
-
-        return result
     }
 
 
@@ -470,6 +316,31 @@ export class ChatBrowserAgent {
         }
     }
 
+    /**
+     * 构建用户消息并添加到上下文
+     */
+    private async buildAndAddUserMessage(userInput?: string): Promise<void> {
+        // 获取所有标签页信息
+        this.tabInfo = await this.actionExecutor.getAllTabs()
+        const tabsInfo = this.tabInfo.map(tab =>
+            `Tab ${tab.id}: ${tab.title || 'Untitled'} (${tab.url}) - Active: ${tab.active}`
+        ).join('\n')
+
+        // 构建用户消息
+        let messageContent = userInput || ''
+
+        // 添加所有标签页信息
+        if (tabsInfo) {
+            messageContent += `\n\n当前打开的标签页：\n${tabsInfo}`
+        }
+
+        // 添加用户消息到上下文
+        this.context.push({
+            role: 'user',
+            content: messageContent,
+            timestamp: Date.now()
+        })
+    }
 
     /**
      * 获取当前上下文历史
