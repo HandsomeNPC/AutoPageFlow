@@ -27,9 +27,18 @@ export async function executeScript<T = any>(
     runAt?: 'document_idle' | 'document_start' | 'document_end'
 ): Promise<T> {
     try {
+        let func: () => T
+
+        if (typeof script === 'string') {
+            // Create function from string more safely
+            func = new Function('return ' + script) as () => T
+        } else {
+            func = script
+        }
+
         const result = await chrome.scripting.executeScript({
             target: {tabId},
-            func: typeof script === 'string' ? new Function(script) as () => T : script,
+            func: func,
             world: 'ISOLATED',
             runAt: runAt || 'document_idle'
         })

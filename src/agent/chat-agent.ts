@@ -49,6 +49,10 @@ export class ChatBrowserAgent {
     // 标签页信息 - 包含所有打开的标签页
     private tabInfo: TabInfo[] = []
 
+    // 失败计数器，用于检测无限循环
+    private failureCount = 0
+    private lastAction = ''
+
     // 回调函数
     private onThinking?: (thinking: string) => void
     private onAction?: (action: Record<string, any>) => void
@@ -95,6 +99,8 @@ export class ChatBrowserAgent {
         this.isRunning = true
         this.context = []
         this.stepCount = 0
+        this.failureCount = 0
+        this.lastAction = ''
 
         try {
             // 构建系统提示词
@@ -161,11 +167,17 @@ export class ChatBrowserAgent {
                     }
                 }
 
-                // 获取所有标签页信息
+                // 获取所有标签页信息（限制数量以避免token过多）
                 this.tabInfo = await this.actionExecutor.getAllTabs()
-                tabsInfo = this.tabInfo.map(tab =>
+                const maxTabs = 5 // 最多显示5个标签页
+                const displayTabs = this.tabInfo.slice(0, maxTabs)
+                tabsInfo = displayTabs.map(tab =>
                     `Tab ${tab.id}: ${tab.title || 'Untitled'} (${tab.url}) - Active: ${tab.active}`
                 ).join('\n')
+
+                if (this.tabInfo.length > maxTabs) {
+                    tabsInfo += `\n... 还有 ${this.tabInfo.length - maxTabs} 个标签页`
+                }
             } catch (error) {
                 console.warn('Failed to get page/tab info:', error)
             }
@@ -181,6 +193,37 @@ export class ChatBrowserAgent {
             // 添加所有标签页信息
             if (tabsInfo) {
                 messageContent += `\n\n当前打开的标签页：\n${tabsInfo}`
+            }
+
+            // 限制上下文长度，避免token过多
+            const maxContextLength = 10 // 最多保留10轮对话
+            if (this.context.length > maxContextLength) {
+                // 保留系统消息和最近的消息
+                const systemMessages = this.context.filter(msg => msg.role === 'system')
+                const recentMessages = this.context.slice(-maxContextLength + 1)
+                this.context = [...systemMessages, ...recentMessages]
+            }
+
+            // 检查是否有明确的任务完成信号
+            const hasFinishSignal = this.context.some(msg =>
+                msg.role === 'system' &&
+                msg.content.includes('操作执行成功') &&
+                (msg.content.includes('已成功打开') || msg.content.includes('已成功导航') || msg.content.includes('已完成'))
+            )
+
+            // 如果有成功信号且是重复的成功消息，自动完成任务
+            if (hasFinishSignal && this.stepCount > 3) {
+                const recentSystemMessages = this.context
+                    .slice(-4)
+                    .filter(msg => msg.role === 'system' && msg.content.includes('操作执行成功'))
+
+                if (recentSystemMessages.length >= 2) {
+                    return {
+                        success: true,
+                        finished: true,
+                        message: '任务已完成，检测到重复的成功执行'
+                    }
+                }
             }
 
             // 添加用户消息到上下文
@@ -213,9 +256,32 @@ export class ChatBrowserAgent {
                 this.onAction?.(parsed.action)
 
                 try {
+                    // 检测重复失败的动作
+                    const actionStr = JSON.stringify(parsed.action)
+                    if (actionStr === this.lastAction && !stepResult.success) {
+                        this.failureCount++
+                    } else {
+                        this.failureCount = 0
+                        this.lastAction = actionStr
+                    }
+
+                    // 如果同一个动作失败超过3次，停止执行
+                    if (this.failureCount >= 3) {
+                        stepResult.finished = true
+                        stepResult.success = false
+                        stepResult.message = `检测到重复失败的动作，已停止执行。动作: ${actionStr}`
+                        return stepResult
+                    }
+
                     const actionResult = await this.executeAction(parsed.action)
                     stepResult.success = actionResult.success
                     stepResult.message = actionResult.message
+
+                    // 如果成功，重置失败计数
+                    if (actionResult.success) {
+                        this.failureCount = 0
+                        this.lastAction = ''
+                    }
 
                     if (actionResult.finished) {
                         stepResult.finished = true
@@ -248,6 +314,19 @@ export class ChatBrowserAgent {
                 thinking: parsed.thinking,
                 timestamp: Date.now()
             })
+
+            // 添加执行结果反馈到上下文，这样AI能知道操作是否成功
+            if (parsed.action && stepResult.message) {
+                const resultMessage = stepResult.success
+                    ? `操作执行成功: ${stepResult.message}`
+                    : `操作执行失败: ${stepResult.message}`
+
+                this.context.push({
+                    role: 'system',
+                    content: resultMessage,
+                    timestamp: Date.now()
+                })
+            }
 
             this.onStepComplete?.(stepResult)
             return stepResult
