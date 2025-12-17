@@ -36,21 +36,26 @@ export class ChatBrowserAgent {
     private tabInfo: TabInfo[] = []
 
 
-    // 回调函数
-    private readonly onThinking?: (thinking: string) => void
-    private readonly onAction?: (action: Record<string, any>) => void
-    private readonly onStepComplete?: (result: ChatStepResult) => void
-    private readonly onTaskComplete?: (message: string) => void
-    private readonly onError?: (error: Error) => void
+    // 回调函数 - 提供默认空函数
+    private readonly onThinking: (thinking: string) => void
+    private readonly onAction: (action: Record<string, any>) => void
+    private readonly onStepComplete: (result: ChatStepResult) => void
+    private readonly onTaskComplete: (message: string) => void
+    private readonly onError: (error: Error) => void
 
     constructor(
         modelConfig: Partial<ModelConfig> = {},
         agentConfig: Partial<ChatAgentConfig> = {},
-        onThinking?: (thinking: string) => void,
-        onAction?: (action: Record<string, any>) => void,
-        onStepComplete?: (result: ChatStepResult) => void,
-        onTaskComplete?: (message: string) => void,
-        onError?: (error: Error) => void
+        onThinking: (thinking: string) => void = () => {
+        },
+        onAction: (action: Record<string, any>) => void = () => {
+        },
+        onStepComplete: (result: ChatStepResult) => void = () => {
+        },
+        onTaskComplete: (message: string) => void = () => {
+        },
+        onError: (error: Error) => void = () => {
+        }
     ) {
         this.modelClient = new ModelClient(modelConfig)
         this.config = {
@@ -102,7 +107,7 @@ export class ChatBrowserAgent {
                 const stepResult = await this.executeStep()
 
                 if (stepResult.finished) {
-                    this.onTaskComplete?.(stepResult.message || 'Task completed')
+                    this.onTaskComplete(stepResult.message || 'Task completed')
                     return stepResult.message || 'Task completed'
                 }
             }
@@ -110,7 +115,7 @@ export class ChatBrowserAgent {
             return 'Reached maximum steps limit'
 
         } catch (error) {
-            this.onError?.(error as Error)
+            this.onError(error as Error)
             throw error
         } finally {
             this.isRunning = false
@@ -142,13 +147,13 @@ export class ChatBrowserAgent {
 
         try {
             // 构建用户消息并添加到上下文
-            await this.buildAndAddUserMessage(userInput, this.lastStepMessage)
+            await this.buildAndAddUserMessage(userInput)
 
             // 调用AI模型并解构响应
             const {thinking, action, rawContent} = await this.modelClient.request(this.context)
 
             // 触发思考过程
-            this.onThinking?.(thinking)
+            this.onThinking(thinking)
 
             // 添加AI回复到上下文
             this.context.push({
@@ -164,7 +169,7 @@ export class ChatBrowserAgent {
             // 更新上一步消息
             this.lastStepMessage = stepResult.message
 
-            this.onStepComplete?.(stepResult)
+            this.onStepComplete(stepResult)
             return stepResult
 
         } catch (error) {
@@ -173,8 +178,8 @@ export class ChatBrowserAgent {
                 message: `步骤执行失败: ${(error as Error).message}`
             }
 
-            this.onError?.(error as Error)
-            this.onStepComplete?.(errorResult)
+            this.onError(error as Error)
+            this.onStepComplete(errorResult)
             return errorResult
         }
     }
@@ -190,9 +195,9 @@ export class ChatBrowserAgent {
             }
         }
 
-        this.onAction?.({action})
+        this.onAction({action})
 
-        // doAction now returns ChatStepResult directly
+        // doAction now returns ChatStepResult directly with its own error handling
         return await doAction(action)
     }
 

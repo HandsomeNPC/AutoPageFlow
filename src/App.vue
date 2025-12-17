@@ -101,8 +101,11 @@ function createAgent(): ChatBrowserAgent {
     currentAgent.stop()
   }
 
-  currentAgent = new ChatBrowserAgent(modelConfig.value, {}, {
-    onThinking: (thinking: string) => {
+  currentAgent = new ChatBrowserAgent(
+      modelConfig.value,
+      {},
+      // onThinking
+      (thinking: string) => {
       if (currentAssistantMessage && chatInterfaceRef.value) {
         // 更新思考过程到当前助手消息
         chatInterfaceRef.value.addThinking(currentAssistantMessage.id, thinking)
@@ -113,22 +116,25 @@ function createAgent(): ChatBrowserAgent {
         }
       }
     },
-    onAction: (action: Record<string, any>) => {
+      // onAction
+      (action: Record<string, any>) => {
       if (currentAssistantMessage && chatInterfaceRef.value) {
         // 更新操作状态到当前助手消息
         chatInterfaceRef.value.updateMessageStatus(currentAssistantMessage.id, 'pending', action)
       }
     },
-    onStepComplete: (result) => {
+      // onStepComplete
+      (result: any) => {
       if (currentAssistantMessage && chatInterfaceRef.value) {
         chatInterfaceRef.value.updateMessageStatus(
             currentAssistantMessage.id,
-            result.success ? 'success' : 'error',
-            result.action
+            result.finished ? 'success' : 'error',
+            result
         )
       }
     },
-    onTaskComplete: (message: string) => {
+      // onTaskComplete
+      (message: string) => {
       if (chatInterfaceRef.value) {
         chatInterfaceRef.value.addAssistantResponse(
             `✅ 任务完成：${message}`,
@@ -138,7 +144,8 @@ function createAgent(): ChatBrowserAgent {
       }
       currentAssistantMessage = null
     },
-    onError: (error: Error) => {
+      // onError
+      (error: Error) => {
       if (chatInterfaceRef.value) {
         chatInterfaceRef.value.addAssistantResponse(
             `❌ 执行出错：${error.message}`,
@@ -147,12 +154,8 @@ function createAgent(): ChatBrowserAgent {
         )
       }
       currentAssistantMessage = null
-    },
-    onScreenshot: (screenshot: string) => {
-      console.log('Screenshot captured:', screenshot.length)
-      // 这里可以处理截图，比如显示在对话中
     }
-  })
+  )
 
   return currentAgent
 }
