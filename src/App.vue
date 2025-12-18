@@ -22,7 +22,6 @@
         <ChatInterface
             ref="chatInterfaceRef"
             @send-message="handleSendMessage"
-            @quick-inputs-updated="handleQuickInputsUpdated"
         />
       </div>
     </div>
