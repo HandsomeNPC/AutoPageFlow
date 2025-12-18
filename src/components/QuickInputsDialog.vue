@@ -20,8 +20,6 @@
             class="content-input"
             type="textarea"
             :rows="2"
-            maxlength="200"
-            show-word-limit
         />
         <el-button
             type="primary"
@@ -101,8 +99,6 @@
             placeholder="输入语句内容"
             type="textarea"
             :rows="3"
-            maxlength="200"
-            show-word-limit
         />
       </el-form-item>
     </el-form>
