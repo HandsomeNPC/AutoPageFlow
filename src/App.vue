@@ -5,14 +5,14 @@
       <!-- 顶部栏 -->
       <div class="header">
         <div class="header-left">
-          <h1>🤖 AutoPageFlow</h1>
+          <span class="title">🤖 AutoPageFlow</span>
         </div>
         <div class="header-right">
-          <el-button @click="handleQuickInputsConfig" :icon="Setting">
+          <el-button @click="handleQuickInputsConfig" size="small" text>
             配置快捷语句
           </el-button>
-          <el-button @click="handleReconfigure" type="primary" :icon="Setting">
-            Agent配置
+          <el-button @click="handleReconfigure" type="primary" size="small">
+            配置Agent
           </el-button>
         </div>
       </div>
@@ -219,44 +219,54 @@ onMounted(() => {
 <style scoped>
 .app-container {
   height: 100vh;
+  width: 100vw;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  overflow: hidden;
 }
 
 .main-container {
-  height: 100vh;
+  height: 100%;
+  width: 100%;
   display: flex;
   flex-direction: column;
+  min-height: 0;
 }
 
 .header {
   background: white;
   border-bottom: 1px solid #e5e7eb;
-  padding: 12px 20px;
+  padding: 8px 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-shrink: 0;
+  min-height: 44px;
 }
 
 .header-left {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 8px;
 }
 
-.header-left h1 {
-  margin: 0;
-  font-size: 18px;
+.title {
+  font-size: 14px;
+  font-weight: 600;
   color: #333;
+  white-space: nowrap;
 }
 
 .header-right {
   display: flex;
-  gap: 8px;
+  gap: 4px;
 }
 
 .chat-container {
   flex: 1;
   overflow: hidden;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
 }
 </style>

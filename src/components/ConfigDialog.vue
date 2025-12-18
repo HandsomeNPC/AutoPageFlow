@@ -2,7 +2,6 @@
   <el-dialog
       v-model="dialogVisible"
       title="🤖 AutoPageFlow 配置"
-      width="500px"
       :close-on-click-modal="false"
       :close-on-press-escape="false"
       :show-close="false"

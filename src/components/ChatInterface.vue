@@ -396,19 +396,22 @@ defineExpose({
 .chat-interface {
   display: flex;
   flex-direction: column;
-  height: 100vh;
+  height: 100%;
+  width: 100%;
   background: #f9fafb;
+  overflow: hidden;
 }
 
 .messages-container {
   flex: 1;
   overflow-y: auto;
-  padding: 16px;
+  padding: 12px;
   scroll-behavior: smooth;
+  min-height: 0;
 }
 
 .message {
-  margin-bottom: 16px;
+  margin-bottom: 12px;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -427,41 +430,41 @@ defineExpose({
 }
 
 .message-content {
-  max-width: 80%;
+  max-width: 85%;
   display: flex;
-  gap: 8px;
+  gap: 6px;
 }
 
 .user-message {
   display: flex;
   align-items: flex-end;
-  gap: 8px;
+  gap: 6px;
   background: #667eea;
   color: white;
-  padding: 12px 16px;
-  border-radius: 16px 16px 4px 16px;
+  padding: 8px 12px;
+  border-radius: 12px 12px 4px 12px;
 }
 
 .assistant-message {
   display: flex;
-  gap: 8px;
+  gap: 6px;
   align-items: flex-start;
 }
 
 .system-message {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   background: #f3f4f6;
   color: #6b7280;
-  padding: 8px 12px;
-  border-radius: 12px;
-  font-size: 14px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  font-size: 12px;
 }
 
 .avatar {
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -482,13 +485,14 @@ defineExpose({
 .text {
   white-space: pre-wrap;
   word-break: break-word;
-  line-height: 1.5;
+  line-height: 1.4;
+  font-size: 13px;
 }
 
 .content-wrapper {
   background: white;
-  border-radius: 16px;
-  padding: 12px 16px;
+  border-radius: 12px;
+  padding: 8px 12px;
   border: 1px solid #e5e7eb;
   max-width: 100%;
 }
@@ -496,26 +500,26 @@ defineExpose({
 .thinking {
   background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
   border: 1px solid #0ea5e9;
-  border-radius: 8px;
-  padding: 12px 16px;
-  margin-bottom: 8px;
-  box-shadow: 0 1px 3px rgba(14, 165, 233, 0.1);
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin-bottom: 6px;
+  box-shadow: 0 1px 2px rgba(14, 165, 233, 0.1);
 }
 
 .thinking-label {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 13px;
+  gap: 4px;
+  font-size: 11px;
   color: #0c4a6e;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
   font-weight: 600;
 }
 
 .thinking-content {
-  font-size: 14px;
+  font-size: 12px;
   color: #075985;
-  line-height: 1.5;
+  line-height: 1.4;
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -530,16 +534,16 @@ defineExpose({
 .typing-indicator {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 12px 16px;
+  gap: 3px;
+  padding: 8px 12px;
   background: white;
-  border-radius: 16px;
+  border-radius: 12px;
   border: 1px solid #e5e7eb;
 }
 
 .dot {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: #9ca3af;
   animation: typing 1.4s infinite;
@@ -567,27 +571,28 @@ defineExpose({
 .input-container {
   border-top: 1px solid #e5e7eb;
   background: white;
-  padding: 16px;
+  padding: 12px;
+  flex-shrink: 0;
 }
 
 .input-wrapper {
   display: flex;
-  gap: 12px;
+  gap: 8px;
   align-items: flex-end;
 }
 
 .message-input {
   flex: 1;
   border: 2px solid #e5e7eb;
-  border-radius: 12px;
-  padding: 12px 16px;
-  font-size: 14px;
-  line-height: 1.5;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 13px;
+  line-height: 1.4;
   resize: none;
   outline: none;
   transition: border-color 0.2s;
-  min-height: 44px;
-  max-height: 120px;
+  min-height: 36px;
+  max-height: 80px;
 }
 
 .message-input:focus {
@@ -599,8 +604,8 @@ defineExpose({
 }
 
 .send-button {
-  width: 44px;
-  height: 44px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   background: #667eea;
   border: none;
@@ -650,18 +655,18 @@ defineExpose({
 
 .quick-actions {
   display: flex;
-  gap: 8px;
-  margin-top: 12px;
+  gap: 6px;
+  margin-top: 8px;
   flex-wrap: wrap;
 }
 
 .quick-action-btn {
-  padding: 6px 12px;
+  padding: 4px 8px;
   border: 1px solid #e5e7eb;
-  border-radius: 20px;
+  border-radius: 16px;
   background: white;
   color: #6b7280;
-  font-size: 12px;
+  font-size: 11px;
   cursor: pointer;
   transition: all 0.2s;
 }
@@ -694,15 +699,16 @@ defineExpose({
 .quick-inputs-section {
   border-top: 1px solid #e5e7eb;
   background: white;
-  padding: 12px 16px;
+  padding: 8px 12px;
+  flex-shrink: 0;
 }
 
 .quick-inputs-header {
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 
 .quick-inputs-label {
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 500;
   color: #6b7280;
 }
@@ -710,19 +716,19 @@ defineExpose({
 .quick-inputs-buttons {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px;
 }
 
 .quick-input-btn {
-  padding: 4px 10px;
+  padding: 3px 8px;
   border: 1px solid #e5e7eb;
-  border-radius: 16px;
+  border-radius: 14px;
   background: #f9fafb;
   color: #374151;
-  font-size: 12px;
+  font-size: 11px;
   cursor: pointer;
   transition: all 0.2s;
-  max-width: 120px;
+  max-width: 100px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

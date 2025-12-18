@@ -2,7 +2,6 @@
   <el-dialog
       v-model="visible"
       title="快捷语句设置"
-      width="600px"
       @close="handleClose"
   >
     <div class="quick-inputs-container">
@@ -86,7 +85,6 @@
   <el-dialog
       v-model="editDialogVisible"
       title="编辑快捷语句"
-      width="500px"
   >
     <el-form :model="editingItem" label-width="80px">
       <el-form-item label="名称">
