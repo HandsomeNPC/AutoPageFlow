@@ -1,177 +1,122 @@
-# AutoPageFlow 网页助手
+# AutoPageFlow 智能网页助手
 
-基于Open-AutoGLM工作方式设计的对话式网页自动化Chrome扩展。
+🤖 一款基于 AI 的 Chrome 扩展，通过自然语言对话帮您自动完成各种网页操作
 
-## 🌟 主要特性
+> 💡 **欢迎贡献！** 这是一个开源项目，欢迎提交 Issue、Pull Request 或分享使用经验！
 
-- **💬 自然语言对话**: 通过对话方式控制浏览器操作
-- **🎯 智能意图识别**: AI理解用户意图并制定操作步骤
-- **🔧 自动化执行**: 通过Chrome DevTools Protocol执行网页操作
-- **📸 实时分析**: 自动截图并分析页面状态
-- **🎨 现代界面**: 优雅的对话界面，支持实时状态显示
+## ✨ 主要功能
 
-## 🚀 快速开始
+- **🗣️ 自然语言控制**：用对话的方式告诉浏览器该做什么
+- **🧠 智能理解**：AI 理解您的意图并自动分析页面
+- **⚡ 自动执行**：自动点击、填写表单、导航等操作
+- **📸 实时反馈**：显示 AI 的思考过程和操作状态
+- **⌨️ 快捷语句**：保存常用指令，一键执行
 
-### 安装扩展
+## 🚀 安装使用
 
-1. 克隆项目：
+### 1. 安装扩展
 
+1. 下载项目代码：
 ```bash
 git clone https://github.com/your-repo/AutoPageFlow.git
 cd AutoPageFlow
 ```
 
 2. 安装依赖：
-
 ```bash
 npm install
 ```
 
 3. 构建项目：
-
 ```bash
 npm run build
 ```
 
-4. 在Chrome中加载扩展：
-   - 打开Chrome扩展页面 (`chrome://extensions/`)
-   - 开启"开发者模式"
-   - 点击"加载已解压的扩展程序"
-   - 选择 `dist` 目录
+4. 在 Chrome 中加载扩展：
+   - 打开 Chrome 扩展管理页面（地址栏输入：`chrome://extensions/`）
+   - 打开右上角的「开发者模式」开关
+   - 点击「加载已解压的扩展程序」
+   - 选择项目中的 `dist` 文件夹
 
-### 配置使用
+### 2. 配置 API
 
-1. 首次使用时，配置API设置：
-   - **API Base URL**: OpenAI API地址或兼容地址
-   - **API Key**: 您的API密钥
-   - **模型名称**: 支持的模型如 `gpt-4`, `gpt-3.5-turbo` 等
+1. 首次使用时，点击工具栏中的 AutoPageFlow 图标
+2. 在弹出的配置窗口中填写：
+   - **API Base URL**：OpenAI API 地址（默认：`https://api.openai.com/v1`）
+   - **API Key**：您的 OpenAI API 密钥
+   - **模型名称**：支持 `gpt-4`、`gpt-3.5-turbo` 等
 
-2. 侧边栏会显示，点击图标打开对话界面
+3. 点击「保存配置」完成设置
 
-3. 输入自然语言指令，例如：
-   - "帮我搜索今天的新闻"
-   - "打开百度网站"
-   - "帮我填写登录表单"
-   - "截图当前页面"
+![配置Agent](doc/Config_Agent.png)
 
-## 🛠 技术架构
+### 3. 开始使用
 
-### 核心组件
+配置完成后，侧边栏会自动显示。您可以：
 
-- **ChatBrowserAgent**: 基于对话的浏览器自动化引擎
-- **ChatInterface**: Vue 3对话界面组件
-- **CDPActionHandler**: Chrome DevTools Protocol执行器
-- **ModelClient**: AI模型客户端
+1. **直接对话**：在输入框中输入您的需求，例如："打开百度"
 
-### 工作流程
+2. **使用快捷语句**：点击底部的「配置快捷语句」添加常用指令，之后可以一键使用
 
-1. **用户输入**: 用户通过自然语言描述需求
-2. **意图分析**: AI分析用户意图和当前页面状态
-3. **操作规划**: 制定具体的操作步骤序列
-4. **执行操作**: 通过CDP执行浏览器操作
-5. **状态反馈**: 实时显示执行过程和结果
-6. **完成确认**: 任务完成后提供结果总结
+### 快捷语句设置
 
-### 支持的操作
+对于经常使用的指令，可以设置为快捷语句：
 
-- **导航操作**: `Navigate`, `Back`, `Forward`, `Refresh`
-- **点击操作**: `Click`, `DoubleClick`, `RightClick`, `Hover`
-- **输入操作**: `Type`, `Clear`, `SelectOption`
-- **滚动操作**: `Scroll`
-- **等待操作**: `Wait`, `WaitForElement`
-- **数据提取**: `GetText`, `GetAttribute`, `ExecuteScript`
+1. 点击「配置快捷语句」
+2. 输入名称和指令内容
+3. 保存后，在聊天界面底部会显示快捷语句按钮
+4. 点击按钮即可快速使用
 
-## 📁 项目结构
+## 🤝 欢迎贡献
 
-```
-src/
-├── components/
-│   └── ChatInterface.vue      # 对话界面组件
-├── agent/
-│   ├── chat-agent.ts          # 对话式浏览器代理
-│   ├── cdp.ts                 # CDP执行器
-│   ├── model.ts               # AI模型客户端
-│   └── actions.ts             # 动作解析
-├── App.vue                    # 主应用组件
-└── main.ts                    # 应用入口
-```
+AutoPageFlow 是一个开源项目，欢迎所有形式的贡献！
 
-## 🎯 使用示例
+### 如何贡献
 
-### 示例1: 网站搜索
+1. **报告问题**：发现 Bug 或有功能建议，请在 GitHub 提交 Issue
+2. **提交代码**：
+   - Fork 本项目
+   - 创建功能分支：`git checkout -b feature/amazing-feature`
+   - 提交更改：`git commit -m 'Add amazing feature'`
+   - 推送分支：`git push origin feature/amazing-feature`
+   - 提交 Pull Request
 
-```
-用户: 帮我在百度搜索"人工智能"
-助手: 💭我需要先导航到百度网站，然后在搜索框中输入搜索关键词
-      <answer>do(action="Navigate", url="https://www.baidu.com")</answer>
-```
+3. **改进文档**：帮助完善使用说明、添加示例等
+4. **分享经验**：分享您的使用技巧和场景
 
-### 示例2: 表单填写
+### 开发方向
 
-```
-用户: 帮我填写登录表单，用户名是test，密码是123456
-助手: 💭我需要在用户名输入框中输入test，然后在密码输入框中输入123456
-      <answer>do(action="Click", element="input[name='username']")
-      do(action="Type", text="test")</answer>
-```
+我们欢迎以下方向的贡献：
 
-## ⚙️ 配置选项
+- 🔌 **更多操作**：支持拖拽、快捷键等高级操作
+- 🎨 **界面美化**：优化用户体验
+- 📝 **更丰富的使用示例**：欢迎开发者贡献示例提示词，放在 `communityPrompt` 文件夹中
 
-### 模型配置
+## ☕ 支持作者
 
-- `baseUrl`: API服务地址
-- `apiKey`: API密钥
-- `modelName`: 使用的模型名称
+如果这个项目对您有帮助，欢迎请作者吃个麦当劳 1+1 套餐！您的支持是我们继续开发的动力～
 
-### Agent配置
+<div align="center">
+  <table>
+    <tr>
+      <td align="center">
+        <img src="doc/Qrcode_Wechat.png" alt="微信收款码" width="300">
+        <br>微信支付
+      </td>
+      <td align="center">
+        <img src="doc/Qrcode_Alipay.png" alt="支付宝收款码" width="300">
+        <br>支付宝
+      </td>
+    </tr>
+  </table>
+</div>
 
-- `maxSteps`: 最大执行步数 (默认: 50)
-- `enableThinking`: 是否显示思考过程 (默认: true)
-- `autoScreenshot`: 是否自动截图 (默认: true)
+## 📄 开源协议
 
-## 🔧 开发指南
-
-### 本地开发
-
-```bash
-npm run dev    # 开发模式
-npm run build  # 生产构建
-```
-
-### 添加新操作
-
-1. 在 `src/agent/cdp.ts` 中添加CDP操作方法
-2. 在系统提示词中添加操作说明
-3. 在 `ChatBrowserAgent` 中处理新操作
-
-### 自定义界面
-
-修改 `src/components/ChatInterface.vue` 来自定义对话界面。
-
-## 🛡️ 安全说明
-
-- API密钥仅保存在本地浏览器中
-- 扩展需要debugger权限来控制浏览器
-- 建议仅在可信环境中使用
-
-## 📝 更新日志
-
-### v2.0.0
-
-- ✨ 新增对话式界面
-- ✨ 基于Open-AutoGLM的智能意图分析
-- ✨ 实时状态显示和思考过程
-- ✨ 现代化的配置界面
-- 🔧 优化的CDP执行器
-
-## 🤝 贡献
-
-欢迎提交Issue和Pull Request来改进项目。
-
-## 📄 许可证
-
-MIT License
+本项目采用 MIT 协议，详见 [LICENSE](LICENSE) 文件。
 
 ---
 
-🌟 如果觉得有用，请给个Star！
+**🌟 如果觉得有用，请给个 Star 支持一下！**
+
+有问题或建议？欢迎在 GitHub 提交 Issue 或联系作者。
