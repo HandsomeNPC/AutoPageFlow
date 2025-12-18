@@ -6,10 +6,6 @@
       <div class="header">
         <div class="header-left">
           <h1>🤖 AutoPageFlow</h1>
-          <div class="status-indicator" :class="{ active: currentAgent?.isActive() }">
-            <div class="status-dot"></div>
-            <span>{{ currentAgent?.isActive() ? '运行中' : '就绪' }}</span>
-          </div>
         </div>
         <div class="header-right">
           <el-button @click="handleReconfigure" type="primary" :icon="Setting">
@@ -235,43 +231,6 @@ onMounted(() => {
   margin: 0;
   font-size: 18px;
   color: #333;
-}
-
-.status-indicator {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: #6b7280;
-  padding: 4px 8px;
-  border-radius: 12px;
-  background: #f3f4f6;
-}
-
-.status-indicator.active {
-  background: #dcfce7;
-  color: #16a34a;
-}
-
-.status-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #9ca3af;
-}
-
-.status-indicator.active .status-dot {
-  background: #16a34a;
-  animation: pulse 2s infinite;
-}
-
-@keyframes pulse {
-  0%, 100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.5;
-  }
 }
 
 .header-right {
