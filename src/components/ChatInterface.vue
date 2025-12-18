@@ -81,6 +81,24 @@
       </div>
     </div>
 
+    <!-- 快捷语句 -->
+    <div v-if="quickInputs.length > 0" class="quick-inputs-section">
+      <div class="quick-inputs-header">
+        <span class="quick-inputs-label">快捷语句</span>
+      </div>
+      <div class="quick-inputs-buttons">
+        <button
+            v-for="item in quickInputs"
+            :key="item.id"
+            @click="useQuickInput(item)"
+            class="quick-input-btn"
+            :title="item.content"
+        >
+          {{ item.name }}
+        </button>
+      </div>
+    </div>
+
     <!-- 输入区域 -->
     <div class="input-container">
       <div class="input-wrapper">
@@ -140,9 +158,16 @@ interface QuickAction {
   prompt: string
 }
 
+interface QuickInput {
+  id: string
+  name: string
+  content: string
+}
+
 // Props
 interface Props {
   onSendMessage?: (message: string) => Promise<void>
+  onQuickInputsUpdated?: () => void
 }
 
 const props = defineProps<Props>()
@@ -152,18 +177,15 @@ const messages = ref<Message[]>([])
 const inputMessage = ref('')
 const isTyping = ref(false)
 const isProcessing = ref(false)
+const quickInputs = ref<QuickInput[]>([])
+const showQuickInputsDialog = ref(false)
 
 // DOM 引用
 const messagesContainer = ref<HTMLElement>()
 const textareaRef = ref<HTMLTextAreaElement>()
 
 // 快捷操作
-const quickActions: QuickAction[] = [
-  {label: '搜索', prompt: '帮我搜索'},
-  {label: '导航', prompt: '打开网站'},
-  {label: '填写表单', prompt: '帮我填写表单'},
-  {label: '截图', prompt: '截图当前页面'}
-]
+const quickActions: QuickAction[] = []
 
 // 生成唯一ID
 const generateId = () => `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
@@ -244,6 +266,52 @@ const sendMessage = async () => {
   }
 }
 
+// 使用快捷输入
+const useQuickInput = (item: QuickInput) => {
+  inputMessage.value = item.content
+  // 聚焦到输入框
+  nextTick(() => {
+    if (textareaRef.value) {
+      textareaRef.value.focus()
+    }
+  })
+}
+
+// 显示快捷输入设置对话框
+const showQuickInputsSettings = () => {
+  showQuickInputsDialog.value = true
+}
+
+// 加载快捷输入
+const loadQuickInputs = () => {
+  try {
+    const saved = localStorage.getItem('autopageflow-quick-inputs')
+    if (saved) {
+      quickInputs.value = JSON.parse(saved)
+    }
+    // 通知父组件快捷输入已更新
+    props.onQuickInputsUpdated?.()
+  } catch (error) {
+    console.error('Failed to load quick inputs:', error)
+    quickInputs.value = []
+  }
+}
+
+// 监听存储变化
+const watchStorageChanges = () => {
+  const handleStorageChange = (e: StorageEvent) => {
+    if (e.key === 'autopageflow-quick-inputs') {
+      loadQuickInputs()
+    }
+  }
+  window.addEventListener('storage', handleStorageChange)
+
+  // 返回清理函数
+  return () => {
+    window.removeEventListener('storage', handleStorageChange)
+  }
+}
+
 // 快捷操作
 const quickAction = (prompt: string) => {
   inputMessage.value = prompt
@@ -299,6 +367,12 @@ const clearMessages = () => {
 
 // 组件挂载时的初始化
 onMounted(() => {
+  // 加载快捷输入
+  loadQuickInputs()
+
+  // 监听存储变化（跨标签页同步）
+  watchStorageChanges()
+
   // 添加欢迎消息
   addMessage({
     role: 'assistant',
@@ -313,7 +387,8 @@ defineExpose({
   addThinking,
   finishThinking,
   getMessage,
-  clearMessages
+  clearMessages,
+  showQuickInputsSettings
 })
 </script>
 
@@ -613,5 +688,49 @@ defineExpose({
 
 .messages-container::-webkit-scrollbar-thumb:hover {
   background: #9ca3af;
+}
+
+/* 快捷输入样式 */
+.quick-inputs-section {
+  border-top: 1px solid #e5e7eb;
+  background: white;
+  padding: 12px 16px;
+}
+
+.quick-inputs-header {
+  margin-bottom: 8px;
+}
+
+.quick-inputs-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: #6b7280;
+}
+
+.quick-inputs-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.quick-input-btn {
+  padding: 4px 10px;
+  border: 1px solid #e5e7eb;
+  border-radius: 16px;
+  background: #f9fafb;
+  color: #374151;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quick-input-btn:hover {
+  background: #667eea;
+  color: white;
+  border-color: #667eea;
 }
 </style>

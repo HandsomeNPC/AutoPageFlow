@@ -8,15 +8,22 @@
           <h1>🤖 AutoPageFlow</h1>
         </div>
         <div class="header-right">
+          <el-button @click="handleQuickInputsConfig" :icon="Setting">
+            配置快捷语句
+          </el-button>
           <el-button @click="handleReconfigure" type="primary" :icon="Setting">
-            配置
+            Agent配置
           </el-button>
         </div>
       </div>
 
       <!-- 对话界面 -->
       <div class="chat-container">
-        <ChatInterface ref="chatInterfaceRef" @send-message="handleSendMessage"/>
+        <ChatInterface
+            ref="chatInterfaceRef"
+            @send-message="handleSendMessage"
+            @quick-inputs-updated="handleQuickInputsUpdated"
+        />
       </div>
     </div>
 
@@ -26,6 +33,9 @@
         :model-config="modelConfig"
         @save="handleSaveConfig"
     />
+
+    <!-- 快捷输入弹框 -->
+    <QuickInputsDialog v-model="showQuickInputsDialog"/>
   </div>
 </template>
 
@@ -34,6 +44,7 @@ import {onMounted, ref} from 'vue'
 import {ElMessage} from 'element-plus'
 import ChatInterface from './components/ChatInterface.vue'
 import ConfigDialog from './components/ConfigDialog.vue'
+import QuickInputsDialog from './components/QuickInputsDialog.vue'
 import {ChatBrowserAgent} from './agent/chat-agent'
 import type {ModelConfig} from './agent/types'
 
@@ -45,6 +56,7 @@ const modelConfig = ref<ModelConfig>({
 })
 const isConfigured = ref(false)
 const showConfigDialog = ref(false)
+const showQuickInputsDialog = ref(false)
 let currentAgent: ChatBrowserAgent | null = null
 let currentAssistantMessage: any = null
 
@@ -102,11 +114,11 @@ function createAgent(): ChatBrowserAgent {
       {},
       // onThinking
       (thinking: string) => {
-      if (currentAssistantMessage && chatInterfaceRef.value) {
-        // 更新思考过程到当前助手消息
-        chatInterfaceRef.value.addThinking(currentAssistantMessage.id, thinking)
-      }
-    },
+        if (currentAssistantMessage && chatInterfaceRef.value) {
+          // 更新思考过程到当前助手消息
+          chatInterfaceRef.value.addThinking(currentAssistantMessage.id, thinking)
+        }
+      },
       // onAction - 不再需要显示执行操作状态
       () => {
       },
@@ -118,17 +130,17 @@ function createAgent(): ChatBrowserAgent {
         if (currentAssistantMessage && chatInterfaceRef.value) {
           // 完成思考，显示最终结果
           chatInterfaceRef.value.finishThinking(currentAssistantMessage.id, `✅ ${message}`)
-      }
-      currentAssistantMessage = null
-    },
+        }
+        currentAssistantMessage = null
+      },
       // onError
       (error: Error) => {
         if (currentAssistantMessage && chatInterfaceRef.value) {
           // 显示错误信息
           chatInterfaceRef.value.finishThinking(currentAssistantMessage.id, `❌ 执行出错：${error.message}`)
+        }
+        currentAssistantMessage = null
       }
-      currentAssistantMessage = null
-    }
   )
 
   return currentAgent
@@ -179,6 +191,11 @@ async function handleSendMessage(message: string) {
     ElMessage.error('发送消息失败：' + error)
     currentAssistantMessage = null
   }
+}
+
+// 快捷语句设置
+function handleQuickInputsConfig() {
+  showQuickInputsDialog.value = true
 }
 
 // 重新配置
