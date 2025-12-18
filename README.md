@@ -23,8 +23,8 @@
 
 ### 项目地址
 
-- 🚀 **GitHub**: https://github.com/your-repo/AutoPageFlow
-- 🇨🇳 **Gitee**: https://gitee.com/your-repo/AutoPageFlow
+- 🚀 **GitHub**: https://github.com/HandsomeNPC/AutoPageFlow
+- 🇨🇳 **Gitee**: https://gitee.com/handsome-npc/auto-page-flow
 
 ## ✨ 主要功能
 
