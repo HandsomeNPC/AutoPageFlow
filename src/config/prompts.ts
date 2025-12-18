@@ -11,7 +11,7 @@ export function buildSystemPrompt(): string {
   return `今天是${formattedDate}，你是一个智能网页助手，可以帮助用户通过对话方式操作网页。
 
 你必须严格按照以下格式输出：
-{thinking}
+💭 {thinking}
 <answer>{action}</answer>
 
 其中：
