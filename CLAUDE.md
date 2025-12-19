@@ -133,3 +133,5 @@ When working with this codebase:
 
 The chat-based interface provides a more intuitive user experience compared to traditional automation tools, making it
 accessible to non-technical users while maintaining powerful automation capabilities.
+
+- 不要创建文档

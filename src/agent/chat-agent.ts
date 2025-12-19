@@ -5,7 +5,7 @@
 
 import type {AgentConfig, Message, ModelConfig} from './types'
 import {buildSystemPrompt} from '../config/prompts'
-import {ModelClient} from './model'
+import {ModelClient} from './client/modelClient/modelClient'
 import {type ChatStepResult, doAction} from './actions'
 import {getAllTabsInfo, type TabInfo} from './handler/tab'
 
