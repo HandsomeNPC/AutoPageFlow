@@ -3,10 +3,10 @@
  * Inspired by Open-AutoGLM's conversational interface
  */
 
-import type {Message, ModelConfig} from './types'
+import type {Message} from './types'
 import type {IClient} from './client/client'
 import {type ChatStepResult, doAction} from './actions'
-import {getAllTabsInfo, type TabInfo} from './handler/tab'
+import {getAllTabsInfo} from './handler/tab'
 
 export class ChatBrowserAgent {
     private client: IClient | null = null
@@ -15,9 +15,6 @@ export class ChatBrowserAgent {
     private stepCount = 0
     private isRunning = false
     private lastStepMessage: string = ''
-
-    // 标签页信息 - 包含所有打开的标签页
-    private tabInfo: TabInfo[] = []
 
     // 回调函数 - 可配置
     private onThinking: (thinking: string) => void = () => {
@@ -104,7 +101,7 @@ export class ChatBrowserAgent {
             const userMessage = await this.buildUserMessage(userInput)
 
             // 调用AI模型并解构响应
-            const {thinking, action, rawContent} = await this.client!.request(userMessage)
+            const {thinking, action} = await this.client!.request(userMessage)
 
             // 触发思考过程
             this.onThinking(thinking)
@@ -152,8 +149,8 @@ export class ChatBrowserAgent {
      */
     private async buildUserMessage(userInput?: string): Promise<Message> {
         // 获取所有标签页信息
-        this.tabInfo = await getAllTabsInfo()
-        const tabsInfo = this.tabInfo.map(tab =>
+        const tabInfo = await getAllTabsInfo()
+        const tabsInfo = tabInfo.map(tab =>
             `Tab ${tab.id}: ${tab.title || 'Untitled'} (${tab.url}) - Active: ${tab.active}`
         ).join('\n')
 
@@ -186,13 +183,10 @@ export class ChatBrowserAgent {
     }
 
     /**
-     * 配置模型客户端
+     * 获取客户端实例
      */
-    configureModelClient(config: Partial<ModelConfig>): void {
-        if (!this.client) {
-            throw new Error('客户端未设置，请先调用 setClient() 方法')
-        }
-        this.client.updateConfig(config)
+    getClient(): IClient | null {
+        return this.client
     }
 
     /**

@@ -58,8 +58,7 @@ export class ModelClient extends BaseClient<ModelClientConfig> {
 
         return {
             thinking,
-            action,
-            rawContent: content
+            action
         }
     }
 

@@ -19,7 +19,6 @@ export interface AgentConfig {
 export interface ModelResponse {
     thinking: string
     action: string
-    rawContent: string
 }
 
 export interface ActionResult {

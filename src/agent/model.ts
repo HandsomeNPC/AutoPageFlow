@@ -44,8 +44,7 @@ export class ModelClient {
 
         return {
             thinking,
-            action,
-            rawContent: content
+            action
         }
     }
 
