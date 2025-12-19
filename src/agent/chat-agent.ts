@@ -3,7 +3,7 @@
  * Inspired by Open-AutoGLM's conversational interface
  */
 
-import type {Message} from './types'
+import type {Message} from './client/modelClient/modelClientMessage'
 import type {IClient} from './client/client'
 import {type ChatStepResult, doAction} from './actions'
 import {getAllTabsInfo} from './handler/tab'

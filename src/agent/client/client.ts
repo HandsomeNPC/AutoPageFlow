@@ -3,7 +3,8 @@
  * This interface defines the contract that all client implementations must follow
  */
 
-import type {Message, ModelResponse} from '../types'
+import type {ModelResponse} from './clientResponse'
+import type {Message} from './modelClient/modelClientMessage'
 import type {IClientConfig} from './clientConfig'
 
 /**

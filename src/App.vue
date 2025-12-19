@@ -45,10 +45,12 @@ import ChatInterface from './components/ChatInterface.vue'
 import ConfigDialog from './components/ConfigDialog.vue'
 import QuickInputsDialog from './components/QuickInputsDialog.vue'
 import {ChatBrowserAgent} from './agent/chat-agent'
-import type {ModelConfig} from './agent/types'
+import type {ModelClientConfig} from './agent/client/modelClient/modelClientConfig'
+import {ModelClient} from './agent/client/modelClient/modelClient'
 
 // 状态管理
-const modelConfig = ref<ModelConfig>({
+const modelConfig = ref<ModelClientConfig>({
+  type: 0, // ClientType.MODEL
   baseUrl: '',
   apiKey: '',
   modelName: ''
@@ -72,7 +74,7 @@ function checkConfiguration() {
 }
 
 // 保存配置
-function handleSaveConfig(config: ModelConfig) {
+function handleSaveConfig(config: ModelClientConfig) {
   modelConfig.value = config
   checkConfiguration()
 
@@ -91,6 +93,7 @@ function loadConfiguration() {
     if (config) {
       const parsed = JSON.parse(config)
       modelConfig.value = {
+        type: 0, // ClientType.MODEL
         baseUrl: parsed.baseUrl || '',
         apiKey: parsed.apiKey || '',
         modelName: parsed.modelName || ''
@@ -108,39 +111,43 @@ function createAgent(): ChatBrowserAgent {
     currentAgent.stop()
   }
 
-  currentAgent = new ChatBrowserAgent(
-      modelConfig.value,
-      {},
-      // onThinking
-      (thinking: string) => {
-        if (currentAssistantMessage && chatInterfaceRef.value) {
-          // 更新思考过程到当前助手消息
-          chatInterfaceRef.value.addThinking(currentAssistantMessage.id, thinking)
-        }
-      },
-      // onAction - 不再需要显示执行操作状态
-      () => {
-      },
-      // onStepComplete - 不再需要显示步骤完成状态
-      () => {
-      },
-      // onTaskComplete
-      (message: string) => {
-        if (currentAssistantMessage && chatInterfaceRef.value) {
-          // 完成思考，显示最终结果
-          chatInterfaceRef.value.finishThinking(currentAssistantMessage.id, `✅ ${message}`)
-        }
-        currentAssistantMessage = null
-      },
-      // onError
-      (error: Error) => {
-        if (currentAssistantMessage && chatInterfaceRef.value) {
-          // 显示错误信息
-          chatInterfaceRef.value.finishThinking(currentAssistantMessage.id, `❌ 执行出错：${error.message}`)
-        }
-        currentAssistantMessage = null
-      }
-  )
+  currentAgent = new ChatBrowserAgent()
+
+  // 创建并配置客户端
+  const client = new ModelClient(modelConfig.value)
+  currentAgent.setClient(client)
+
+  // 设置回调函数
+  currentAgent.setOnThinking((thinking: string) => {
+    if (currentAssistantMessage && chatInterfaceRef.value) {
+      // 更新思考过程到当前助手消息
+      chatInterfaceRef.value.addThinking(currentAssistantMessage.id, thinking)
+    }
+  })
+
+  currentAgent.setOnAction(() => {
+    // 不再需要显示执行操作状态
+  })
+
+  currentAgent.setOnStepComplete(() => {
+    // 不再需要显示步骤完成状态
+  })
+
+  currentAgent.setOnTaskComplete((message: string) => {
+    if (currentAssistantMessage && chatInterfaceRef.value) {
+      // 完成思考，显示最终结果
+      chatInterfaceRef.value.finishThinking(currentAssistantMessage.id, `✅ ${message}`)
+    }
+    currentAssistantMessage = null
+  })
+
+  currentAgent.setOnError((error: Error) => {
+    if (currentAssistantMessage && chatInterfaceRef.value) {
+      // 显示错误信息
+      chatInterfaceRef.value.finishThinking(currentAssistantMessage.id, `❌ 执行出错：${error.message}`)
+    }
+    currentAssistantMessage = null
+  })
 
   return currentAgent
 }

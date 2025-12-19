@@ -3,7 +3,8 @@
  * Implements the IClient interface for direct model API calls
  */
 
-import type {Message, ModelResponse} from '../../types'
+import type {ModelResponse} from '../clientResponse'
+import type {Message} from './modelClientMessage'
 import {BaseClient} from '../client'
 import {defaultModelClientConfig, type ModelClientConfig} from './modelClientConfig'
 import {buildSystemPrompt} from './modelClientSystemPrompt'

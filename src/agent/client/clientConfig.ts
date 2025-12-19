@@ -21,19 +21,4 @@ export interface IClientConfig {
      * Client type identifier
      */
     type: ClientType
-
-    /**
-     * Human-readable name for this configuration
-     */
-    name?: string
-
-    /**
-     * Request timeout in milliseconds
-     */
-    timeout?: number
-
-    /**
-     * Enable debug logging
-     */
-    debug?: boolean
 }

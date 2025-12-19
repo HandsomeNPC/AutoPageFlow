@@ -67,7 +67,8 @@
 import {computed, reactive, ref, watch} from 'vue'
 import type {FormInstance, FormRules} from 'element-plus'
 import {ElMessage, ElMessageBox} from 'element-plus'
-import type {ModelConfig} from '../agent/types'
+import type {ModelClientConfig} from '../agent/client/modelClient/modelClientConfig'
+import {ClientType} from '../agent/client/clientConfig'
 
 // 定义配置表单接口
 interface ConfigForm {
@@ -79,13 +80,13 @@ interface ConfigForm {
 // Props
 interface Props {
   modelValue: boolean
-  modelConfig?: ModelConfig
+  modelConfig?: ModelClientConfig
 }
 
 // Emits
 const emit = defineEmits<{
   'update:modelValue': [value: boolean]
-  'save': [config: ModelConfig]
+  'save': [config: ModelClientConfig]
   'cancel': []
 }>()
 
@@ -167,7 +168,8 @@ const handleSave = async () => {
 
     saving.value = true
 
-    const config: ModelConfig = {
+    const config: ModelClientConfig = {
+      type: ClientType.MODEL,
       baseUrl: configForm.baseUrl,
       apiKey: configForm.apiKey,
       modelName: configForm.modelName

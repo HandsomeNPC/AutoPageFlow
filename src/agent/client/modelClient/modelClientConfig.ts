@@ -48,7 +48,6 @@ export interface ModelClientConfig extends IClientConfig {
  */
 export const defaultModelClientConfig: ModelClientConfig = {
     type: ClientType.MODEL,
-    name: 'OpenAI Model Client',
     baseUrl: 'https://api.openai.com/v1',
     apiKey: '',
     modelName: 'gpt-4',

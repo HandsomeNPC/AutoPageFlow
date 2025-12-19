@@ -2,9 +2,12 @@
  * Model client for AI inference using OpenAI-compatible API
  */
 
-import type {Message, ModelConfig, ModelResponse} from './types'
+import type {Message} from './client/modelClient/modelClientMessage'
+import type {ModelResponse} from './client/clientResponse'
+import type {ModelClientConfig} from './client/modelClient/modelClientConfig'
 
-const defaultConfig: ModelConfig = {
+const defaultConfig: ModelClientConfig = {
+    type: 0, // ClientType.MODEL
     baseUrl: 'https://api.openai.com/v1',
     apiKey: '',
     modelName: 'gpt-4',
@@ -13,9 +16,9 @@ const defaultConfig: ModelConfig = {
 }
 
 export class ModelClient {
-    private config: ModelConfig
+    private config: ModelClientConfig
 
-    constructor(config: Partial<ModelConfig> = {}) {
+    constructor(config: Partial<ModelClientConfig> = {}) {
         this.config = {...defaultConfig, ...config}
     }
 
@@ -72,7 +75,7 @@ export class ModelClient {
     /**
      * Update configuration
      */
-    updateConfig(config: Partial<ModelConfig>): void {
+    updateConfig(config: Partial<ModelClientConfig>): void {
         this.config = {...this.config, ...config}
     }
 
