@@ -2,7 +2,7 @@
  * Model client for AI inference using OpenAI-compatible API
  */
 
-import type {Message} from './client/modelClient/modelClientMessage'
+import type {ModelClientMessage} from './client/modelClient/modelClientMessage'
 import type {ModelResponse} from './client/clientResponse'
 import type {ModelClientConfig} from './client/modelClient/modelClientConfig'
 
@@ -25,7 +25,7 @@ export class ModelClient {
     /**
      * Send a request to the AI model
      */
-    async request(messages: Message[]): Promise<ModelResponse> {
+    async request(messages: ModelClientMessage[]): Promise<ModelResponse> {
         const response = await fetch(`${this.config.baseUrl}/chat/completions`, {
             method: 'POST',
             headers: {

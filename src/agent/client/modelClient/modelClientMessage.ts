@@ -6,7 +6,7 @@
  * Message structure for AI conversation
  * Follows the standard chat completion message format
  */
-export interface Message {
+export interface ModelClientMessage {
     /**
      * Role of the message sender
      */

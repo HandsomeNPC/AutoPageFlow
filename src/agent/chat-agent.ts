@@ -3,7 +3,6 @@
  * Inspired by Open-AutoGLM's conversational interface
  */
 
-import type {Message} from './client/modelClient/modelClientMessage'
 import type {IClient} from './client/client'
 import {type ChatStepResult, doAction} from './actions'
 import {getAllTabsInfo} from './handler/tab'
@@ -32,8 +31,12 @@ export class ChatBrowserAgent {
      * 执行用户的对话式任务
      */
     async runTask(task: string): Promise<string> {
+        if (!task || task.trim() === '') {
+            throw new Error('任务不能为空')
+        }
+
         if (!this.client) {
-            throw new Error('客户端未配置，请先调用 setClient() 或 configureModelClient() 方法')
+            throw new Error('客户端未配置')
         }
 
         if (this.isRunning) {
@@ -147,7 +150,7 @@ export class ChatBrowserAgent {
     /**
      * 构建用户消息
      */
-    private async buildUserMessage(userInput?: string): Promise<Message> {
+    private async buildUserMessage(userInput?: string): Promise<string> {
         // 获取所有标签页信息
         const tabInfo = await getAllTabsInfo()
         const tabsInfo = tabInfo.map(tab =>
@@ -167,10 +170,7 @@ export class ChatBrowserAgent {
             messageContent += `\n\n当前打开的标签页：\n${tabsInfo}`
         }
 
-        return {
-            role: 'user',
-            content: messageContent
-        }
+        return messageContent
     }
 
     // ==================== Configuration & Callbacks ====================

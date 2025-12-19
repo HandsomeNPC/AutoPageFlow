@@ -4,13 +4,13 @@
  */
 
 import type {ModelResponse} from '../clientResponse'
-import type {Message} from './modelClientMessage'
+import type {ModelClientMessage} from './modelClientMessage'
 import {BaseClient} from '../client'
 import {defaultModelClientConfig, type ModelClientConfig} from './modelClientConfig'
 import {buildSystemPrompt} from './modelClientSystemPrompt'
 
 export class ModelClient extends BaseClient<ModelClientConfig> {
-    private context: Message[] = []
+    private context: ModelClientMessage[] = []
 
     constructor(config: Partial<ModelClientConfig> = {}) {
         super({...defaultModelClientConfig, ...config})
@@ -18,8 +18,9 @@ export class ModelClient extends BaseClient<ModelClientConfig> {
 
     /**
      * Send a request to the AI model
+     * @param message User message content as string
      */
-    async request(message: Message): Promise<ModelResponse> {
+    async request(message: string): Promise<ModelResponse> {
         // 如果 context 为空，则初始化系统提示词
         if (this.context.length === 0) {
             const systemPrompt = buildSystemPrompt()
@@ -29,8 +30,14 @@ export class ModelClient extends BaseClient<ModelClientConfig> {
             })
         }
 
+        // Create user message from string
+        const userMessage: ModelClientMessage = {
+            role: 'user',
+            content: message
+        }
+
         // Add new message to context
-        this.context.push(message)
+        this.context.push(userMessage)
 
         const response = await fetch(`${this.config.baseUrl}/chat/completions`, {
             method: 'POST',

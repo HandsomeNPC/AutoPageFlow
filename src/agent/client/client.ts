@@ -4,7 +4,6 @@
  */
 
 import type {ModelResponse} from './clientResponse'
-import type {Message} from './modelClient/modelClientMessage'
 import type {IClientConfig} from './clientConfig'
 
 /**
@@ -29,10 +28,10 @@ export interface IClient<T extends IClientConfig = IClientConfig> {
 
     /**
      * Send a request to the AI service
-     * @param message Single message to send
+     * @param message User message content as string
      * @returns Model response with thinking and action parts
      */
-    request(message: Message): Promise<ModelResponse>
+    request(message: string): Promise<ModelResponse>
 
     /**
      * Clear conversation history
@@ -59,7 +58,7 @@ export abstract class BaseClient<T extends IClientConfig> implements IClient<T> 
         this.config = {...this.config, ...config} as T
     }
 
-    abstract request(message: Message): Promise<ModelResponse>
+    abstract request(message: string): Promise<ModelResponse>
 
     /**
      * Clear conversation history
