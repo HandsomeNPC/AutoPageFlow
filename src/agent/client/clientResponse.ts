@@ -3,10 +3,10 @@
  */
 
 /**
- * Standard response structure from AI model
+ * Standard response structure from AI client
  * Contains both thinking process and action to execute
  */
-export interface ModelResponse {
+export interface ClientResponse {
     /**
      * The AI's thinking process or reasoning
      */

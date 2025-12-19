@@ -3,7 +3,7 @@
  * This interface defines the contract that all client implementations must follow
  */
 
-import type {ModelResponse} from './clientResponse'
+import type {ClientResponse} from './clientResponse'
 import type {IClientConfig} from './clientConfig'
 
 /**
@@ -29,9 +29,9 @@ export interface IClient<T extends IClientConfig = IClientConfig> {
     /**
      * Send a request to the AI service
      * @param message User message content as string
-     * @returns Model response with thinking and action parts
+     * @returns Client response with thinking and action parts
      */
-    request(message: string): Promise<ModelResponse>
+    request(message: string): Promise<ClientResponse>
 
     /**
      * Clear conversation history
@@ -58,7 +58,7 @@ export abstract class BaseClient<T extends IClientConfig> implements IClient<T> 
         this.config = {...this.config, ...config} as T
     }
 
-    abstract request(message: string): Promise<ModelResponse>
+    abstract request(message: string): Promise<ClientResponse>
 
     /**
      * Clear conversation history

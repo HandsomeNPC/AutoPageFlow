@@ -3,7 +3,7 @@
  */
 
 import type {ModelClientMessage} from './client/modelClient/modelClientMessage'
-import type {ModelResponse} from './client/clientResponse'
+import type {ClientResponse} from './client/clientResponse'
 import type {ModelClientConfig} from './client/modelClient/modelClientConfig'
 
 const defaultConfig: ModelClientConfig = {
@@ -25,7 +25,7 @@ export class ModelClient {
     /**
      * Send a request to the AI model
      */
-    async request(messages: ModelClientMessage[]): Promise<ModelResponse> {
+    async request(messages: ModelClientMessage[]): Promise<ClientResponse> {
         const response = await fetch(`${this.config.baseUrl}/chat/completions`, {
             method: 'POST',
             headers: {
@@ -54,7 +54,7 @@ export class ModelClient {
     /**
      * Parse the model response into thinking and action parts
      */
-    private parseResponse(content: string): { thinking: string; action: string } {
+    private parseResponse(content: string): ClientResponse {
         // Check if content contains <answer> and </answer> tags
         if (content.includes('<answer>') && content.includes('</answer>')) {
             // Extract content between <answer> and </answer> tags

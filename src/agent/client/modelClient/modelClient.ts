@@ -3,7 +3,7 @@
  * Implements the IClient interface for direct model API calls
  */
 
-import type {ModelResponse} from '../clientResponse'
+import type {ClientResponse} from '../clientResponse'
 import type {ModelClientMessage} from './modelClientMessage'
 import {BaseClient} from '../client'
 import {defaultModelClientConfig, type ModelClientConfig} from './modelClientConfig'
@@ -20,7 +20,7 @@ export class ModelClient extends BaseClient<ModelClientConfig> {
      * Send a request to the AI model
      * @param message User message content as string
      */
-    async request(message: string): Promise<ModelResponse> {
+    async request(message: string): Promise<ClientResponse> {
         // 如果 context 为空，则初始化系统提示词
         if (this.context.length === 0) {
             const systemPrompt = buildSystemPrompt()
@@ -73,7 +73,7 @@ export class ModelClient extends BaseClient<ModelClientConfig> {
     /**
      * Parse the model response into thinking and action parts
      */
-    private parseResponse(content: string): { thinking: string; action: string } {
+    private parseResponse(content: string): ClientResponse {
         // Check if content contains <answer> and </answer> tags
         if (content.includes('<answer>') && content.includes('</answer>')) {
             // Extract content between <answer> and </answer> tags
