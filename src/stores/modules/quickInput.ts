@@ -1,5 +1,5 @@
 import {defineStore} from 'pinia';
-import {ref} from 'vue';
+import {useStorage} from '@vueuse/core';
 
 export interface QuickInputItem {
     name: string;
@@ -7,8 +7,8 @@ export interface QuickInputItem {
 }
 
 export const useQuickInputStore = defineStore('quickInput', () => {
-    // 状态
-    const quickInputList = ref<QuickInputItem[]>([]);
+    // 状态（自动持久化到 localStorage）
+    const quickInputList = useStorage<QuickInputItem[]>('quickInputList', []);
 
     // get 方法
     const getQuickInputList = () => {

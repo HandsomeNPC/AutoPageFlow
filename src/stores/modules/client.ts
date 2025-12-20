@@ -1,13 +1,13 @@
 import {defineStore} from 'pinia';
-import {ref} from 'vue';
+import {useStorage} from '@vueuse/core';
 import type {ModelClientConfig} from '@/agent/client/modelClient/modelClientConfig';
 import {defaultModelClientConfig} from '@/agent/client/modelClient/modelClientConfig';
 import {ClientType} from '@/agent/client/clientConfig';
 
 export const useClientStore = defineStore('client', () => {
-    // 状态
-    const modelClientConfig = ref<ModelClientConfig>({...defaultModelClientConfig});
-    const selectedClientType = ref<ClientType>(ClientType.MODEL);
+    // 状态（自动持久化到 localStorage）
+    const modelClientConfig = useStorage<ModelClientConfig>('modelClientConfig', defaultModelClientConfig);
+    const selectedClientType = useStorage<ClientType>('selectedClientType', ClientType.MODEL);
 
     // get 方法
     const getModelClientConfig = () => {
