@@ -20,4 +20,9 @@ function copyExtensionFiles() {
 
 export default defineConfig({
     plugins: [vue(), copyExtensionFiles()],
+    resolve: {
+        alias: {
+            '@': resolve(__dirname, 'src')
+        }
+    }
 })
