@@ -2,6 +2,7 @@
   <el-dialog
       v-model="dialogVisible"
       title="Client 管理"
+      width="90%"
       @close="handleClose"
   >
     <div class="client-list">

@@ -2,6 +2,7 @@
   <el-dialog
       v-model="dialogVisible"
       title="快捷输入管理"
+      width="90%"
       @close="handleClose"
   >
     <div class="management-container">

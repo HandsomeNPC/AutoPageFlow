@@ -2,6 +2,7 @@
   <el-dialog
       v-model="dialogVisible"
       :title="isEdit ? '编辑快捷输入' : '新建快捷输入'"
+      width="90%"
       @close="handleClose"
   >
     <el-form :model="formData" label-width="80px">

@@ -2,6 +2,7 @@
   <el-dialog
       v-model="dialogVisible"
       title="Model Client 配置"
+      width="90%"
       @close="handleClose"
   >
     <el-form :model="formData" label-width="120px">
