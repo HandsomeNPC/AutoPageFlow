@@ -27,7 +27,8 @@ import AppFooter from '@/components/AppFooter.vue'
 import {useClientStore} from '@/stores/modules/client'
 import {ChatBrowserAgent} from '@/agent/chat-agent'
 import {ModelClient} from '@/agent/client/modelClient/modelClient'
-import type {ClientType} from '@/agent/client/clientConfig'
+import {ClientType} from '@/agent/client/clientConfig'
+import type {IClient} from '@/agent/client/client'
 
 const clientStore = useClientStore()
 
@@ -35,21 +36,13 @@ const clientStore = useClientStore()
 const isProcessing = ref(false)
 const messageViewRef = ref<InstanceType<typeof MessageView>>()
 
-let currentAgent: ChatBrowserAgent | null = null
+// Agent 实例
+const currentAgent = new ChatBrowserAgent()
+let currentClientType: ClientType | null = null
+let currentClient: IClient | null = null
 
-// 创建 Agent 实例
-const createAgent = () => {
-  if (currentAgent) {
-    currentAgent.stop()
-  }
-
-  currentAgent = new ChatBrowserAgent()
-
-  // 创建并配置客户端
-  const config = clientStore.getModelClientConfig()
-  const client = new ModelClient(config)
-  currentAgent.setClient(client)
-
+// 初始化 Agent
+function initAgent() {
   // 设置回调
   currentAgent.setOnThinking((thinking: string) => {
     messageViewRef.value?.updateLastMessage(`💭 ${thinking}`)
@@ -66,22 +59,50 @@ const createAgent = () => {
     ElMessage.error('执行出错：' + error.message)
   })
 
-  return currentAgent
+  // 配置客户端
+  createClient()
 }
 
-// 检查配置
-const checkConfiguration = () => {
-  const config = clientStore.getModelClientConfig()
-  return !!(config.apiKey?.trim() && config.baseUrl?.trim() && config.modelName?.trim())
+// 创建客户端（创建新实例并设置到 Agent）
+function createClient() {
+  const clientType = clientStore.getSelectedClientType()
+
+  let client: IClient
+  switch (clientType) {
+    case ClientType.MODEL: {
+      const config = clientStore.getModelClientConfig()
+      client = new ModelClient(config)
+      break
+    }
+    case ClientType.CUSTOM:
+      throw new Error('CUSTOM client 类型暂未实现')
+    default:
+      throw new Error(`未知的 client 类型: ${clientType}`)
+  }
+
+  currentAgent.setClient(client)
+  currentClient = client
+  currentClientType = clientStore.getSelectedClientType()
+}
+
+// 仅更新客户端配置
+function updateClientConfig() {
+  const clientType = clientStore.getSelectedClientType()
+  switch (clientType) {
+    case ClientType.MODEL: {
+      const config = clientStore.getModelClientConfig()
+      currentClient!.updateConfig(config)
+      break
+    }
+    case ClientType.CUSTOM:
+      throw new Error('CUSTOM client 类型暂未实现')
+    default:
+      throw new Error(`未知的 client 类型: ${clientType}`)
+  }
 }
 
 // 处理发送消息
-const handleSendMessage = async (message: string) => {
-  if (!checkConfiguration()) {
-    ElMessage.warning('请先配置 AI 模型')
-    return
-  }
-
+async function handleSendMessage(message: string) {
   // 添加用户消息
   messageViewRef.value?.addMessage('user', message)
 
@@ -90,52 +111,51 @@ const handleSendMessage = async (message: string) => {
   isProcessing.value = true
 
   try {
-    const agent = createAgent()
-    agent.runTask(message).catch((error) => {
-      console.error('Task execution failed:', error)
-      messageViewRef.value?.updateLastMessage(`❌ 任务执行失败：${error.message}`)
-      isProcessing.value = false
-    })
+    await currentAgent.runTask(message)
   } catch (error) {
-    console.error('Failed to send message:', error)
-    messageViewRef.value?.updateLastMessage(`❌ 发送失败：${error}`)
+    console.error('Task execution failed:', error)
+    messageViewRef.value?.updateLastMessage(`❌ 任务执行失败：${error}`)
     isProcessing.value = false
   }
 }
 
 // 停止处理
-const handleStop = () => {
-  if (currentAgent) {
-    currentAgent.stop()
-  }
+function handleStop() {
+  currentAgent.stop()
   messageViewRef.value?.updateLastMessage('⏹️ 已停止')
   isProcessing.value = false
 }
 
 // 新建对话
-const handleNewChat = () => {
+function handleNewChat() {
   messageViewRef.value?.clearMessages()
   isProcessing.value = false
-  if (currentAgent) {
-    currentAgent.stop()
-  }
+  currentAgent.stop()
+  currentAgent.clearConversation()
   ElMessage.success('已创建新对话')
 }
 
-// 更新客户端
-const handleUpdateClient = (clientType: ClientType) => {
-  console.log('客户端已更新:', clientType)
+// 处理客户端更新
+function handleUpdateClient(clientType: ClientType) {
+  const selectedClientType = clientStore.getSelectedClientType()
+
+  // 检查是否切换了客户端类型或客户端未初始化
+  if (!currentClient || currentClientType !== selectedClientType) {
+    // 切换了客户端类型或首次初始化，需要创建新对话
+    ElMessage.info(`已切换到 ${clientType} 类型，创建新对话`)
+    handleNewChat()
+    createClient()
+  } else {
+    // 同类型客户端，只更新配置（不创建新实例）
+    ElMessage.success('客户端配置已更新')
+    updateClientConfig()
+  }
 }
 
 // 页面加载
 onMounted(() => {
-  // 从 localStorage 加载配置到 store
-  clientStore.loadFromLocalStorage()
-
-  // 检查配置
-  if (!checkConfiguration()) {
-    ElMessage.info('请先配置 AI 模型')
-  }
+  // 初始化 agent
+  initAgent()
 })
 </script>
 
