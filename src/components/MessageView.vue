@@ -11,7 +11,7 @@
     </div>
 
     <div v-else class="messages-container">
-      <template v-for="message in messages" :key="message.id">
+      <template v-for="(message, index) in messages" :key="message.timestamp">
         <UserMessageBubble
             v-if="message.role === 'user'"
             :message="message.content"
@@ -28,24 +28,18 @@
 </template>
 
 <script setup lang="ts">
-import {nextTick, ref, watch} from 'vue'
+import {nextTick, ref} from 'vue'
 import {ChatDotRound} from '@element-plus/icons-vue'
 import UserMessageBubble from '@/components/chat/UserMessageBubble.vue'
 import AgentMessageBubble from '@/components/chat/AgentMessageBubble.vue'
 
 export interface Message {
-  id: string
   role: 'user' | 'assistant'
   content: string
   timestamp: number
 }
 
-interface Props {
-  messages: Message[]
-}
-
-const props = defineProps<Props>()
-
+const messages = ref<Message[]>([])
 const messageViewRef = ref<HTMLElement>()
 
 // 滚动到底部
@@ -57,14 +51,36 @@ const scrollToBottom = () => {
   })
 }
 
-// 监听消息变化，自动滚动到底部
-watch(() => props.messages.length, () => {
+// 添加消息
+const addMessage = (role: 'user' | 'assistant', content: string): Message => {
+  const message: Message = {
+    role,
+    content,
+    timestamp: Date.now()
+  }
+  messages.value.push(message)
   scrollToBottom()
-})
+  return message
+}
+
+// 更新最后一条消息内容
+const updateLastMessage = (content: string) => {
+  if (messages.value.length > 0) {
+    const lastMessage = messages.value[messages.value.length - 1]
+    lastMessage.content = content
+  }
+}
+
+// 清空消息
+const clearMessages = () => {
+  messages.value = []
+}
 
 // 暴露方法给父组件
 defineExpose({
-  scrollToBottom
+  addMessage,
+  updateLastMessage,
+  clearMessages
 })
 </script>
 
