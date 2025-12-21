@@ -48,7 +48,7 @@ export async function sendChatMessage(
     chatId: string,
     requestBody: MaxkbChatMessageRequest
 ): Promise<string> {
-    const data: MaxkbChatMessageResponse = await axios.post(
+    const response: MaxkbChatMessageResponse = await axios.post(
         `${baseUrl}/application/chat_message/${chatId}`,
         requestBody,
         {
@@ -59,9 +59,9 @@ export async function sendChatMessage(
         }
     )
 
-    if (data.code !== 200) {
-        throw new Error(`MaxKB API error: ${data.message}`)
+    if (response.code !== 200) {
+        throw new Error(`MaxKB API error: ${response.message}`)
     }
 
-    return data.data
+    return response.data.content
 }

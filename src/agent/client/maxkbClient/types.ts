@@ -12,12 +12,35 @@ export interface MaxkbChatOpenResponse {
 }
 
 /**
+ * Answer item in MaxKB response
+ */
+export interface MaxkbAnswerItem {
+    content: string
+    reasoning_content: string
+}
+
+/**
+ * Data structure in MaxKB chat message response
+ */
+export interface MaxkbChatMessageData {
+    chat_id: string
+    id: string
+    operate: boolean
+    content: string
+    is_end: boolean
+    reasoning_content: string
+    answer_list: MaxkbAnswerItem[]
+    completion_tokens: number
+    prompt_tokens: number
+}
+
+/**
  * Response from MaxKB chat message API
  */
 export interface MaxkbChatMessageResponse {
     code: number
     message: string
-    data: string  // AI response content
+    data: MaxkbChatMessageData
 }
 
 /**
