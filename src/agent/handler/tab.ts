@@ -142,7 +142,7 @@ export async function getTabHTML(params: { tabId?: string }): Promise<string> {
 
         if (results && results.length > 0) {
             const html = results[0].result as string
-            return `获取到标签页 ${params.tabId} 的HTML内容，长度: ${html.length} 字符`
+            return `获取到标签页 ${params.tabId} 的HTML内容，长度: ${html.length} 字符,HTML内容为:${html}`
         } else {
             throw new Error('No result returned from script execution')
         }
