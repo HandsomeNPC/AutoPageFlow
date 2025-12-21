@@ -6,8 +6,7 @@
 import type {ClientResponse} from '../clientResponse'
 import {BaseClient} from '../client'
 import {defaultMaxkbClientConfig, type MaxkbClientConfig} from './maxkbClientConfig'
-import type {MaxkbChatOpenResponse} from './maxkbChatOpenResponse'
-import type {MaxkbChatMessageResponse} from './maxkbChatMessageResponse'
+import {openChat, sendChatMessage} from './api'
 
 export class MaxkbClient extends BaseClient<MaxkbClientConfig> {
     private chatId: string | null = null
@@ -23,70 +22,37 @@ export class MaxkbClient extends BaseClient<MaxkbClientConfig> {
     async request(message: string): Promise<ClientResponse> {
         // If no chatId, open a new chat session
         if (!this.chatId) {
-            await this.openChat()
+            this.chatId = await openChat(
+                this.config.baseUrl,
+                this.config.apiKey,
+                this.config.applicationId
+            )
         }
 
         // Send message to chat
-        const response = await fetch(
-            `${this.config.baseUrl}/application/chat_message/${this.chatId}`,
+        const content = await sendChatMessage(
+            this.config.baseUrl,
+            this.config.apiKey,
+            this.chatId,
             {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${this.config.apiKey}`
-                },
-                body: JSON.stringify({
-                    message: message,
-                    re_chat: false,
-                    stream: false,
-                    image_list: [],
-                    document_list: [],
-                    audio_list: [],
-                    video_list: [],
-                    other_list: [],
-                    form_data: {}
-                })
+                message: message,
+                re_chat: false,
+                stream: false,
+                image_list: [],
+                document_list: [],
+                audio_list: [],
+                video_list: [],
+                other_list: [],
+                form_data: {}
             }
         )
 
-        const data: MaxkbChatMessageResponse = await response.json()
-
-        if (data.code !== 200) {
-            throw new Error(`MaxKB API error: ${data.message}`)
-        }
-
-        const content = data.data
         const {thinking, action} = this.parseResponse(content)
 
         return {
             thinking,
             action
         }
-    }
-
-    /**
-     * Open a new chat session with MaxKB
-     * @private
-     */
-    private async openChat(): Promise<void> {
-        const response = await fetch(
-            `${this.config.baseUrl}/application/${this.config.applicationId}/chat/open`,
-            {
-                method: 'GET',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${this.config.apiKey}`
-                }
-            }
-        )
-
-        const data: MaxkbChatOpenResponse = await response.json()
-
-        if (data.code !== 200) {
-            throw new Error(`MaxKB API error: ${data.message}`)
-        }
-
-        this.chatId = data.data
     }
 
     /**
