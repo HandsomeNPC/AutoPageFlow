@@ -2,7 +2,7 @@
  * MaxKB API methods
  */
 
-import axios from 'axios'
+import request from '@/utils/request'
 import type {MaxkbChatMessageRequest, MaxkbChatMessageResponse, MaxkbChatOpenResponse} from './types'
 
 /**
@@ -17,8 +17,8 @@ export async function openChat(
     apiKey: string,
     applicationId: string
 ): Promise<string> {
-    const data: MaxkbChatOpenResponse = await axios.get(
-        `${baseUrl}/application/${applicationId}/chat/open`,
+    const data: MaxkbChatOpenResponse = await request.get(
+        `${baseUrl}/api/application/${applicationId}/chat/open`,
         {
             headers: {
                 'Content-Type': 'application/json',
@@ -26,6 +26,8 @@ export async function openChat(
             }
         }
     )
+
+    console.log(data)
 
     if (data.code !== 200) {
         throw new Error(`MaxKB API error: ${data.message}`)
@@ -48,8 +50,8 @@ export async function sendChatMessage(
     chatId: string,
     requestBody: MaxkbChatMessageRequest
 ): Promise<string> {
-    const response: MaxkbChatMessageResponse = await axios.post(
-        `${baseUrl}/application/chat_message/${chatId}`,
+    const response: MaxkbChatMessageResponse = await request.post(
+        `${baseUrl}/api/application/chat_message/${chatId}`,
         requestBody,
         {
             headers: {

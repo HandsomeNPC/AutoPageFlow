@@ -2,7 +2,7 @@
  * Model client API methods
  */
 
-import axios from 'axios'
+import request from '@/utils/request'
 import type {ChatCompletionRequest, ChatCompletionResponse} from './types'
 
 /**
@@ -17,7 +17,7 @@ export async function sendChatCompletion(
     apiKey: string,
     requestBody: ChatCompletionRequest
 ): Promise<string> {
-    const data: ChatCompletionResponse = await axios.post(
+    const data: ChatCompletionResponse = await request.post(
         `${baseUrl}/chat/completions`,
         requestBody,
         {
