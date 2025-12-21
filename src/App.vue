@@ -122,6 +122,7 @@ async function handleSendMessage(message: string) {
   } catch (error) {
     console.error('Task execution failed:', error)
     messageViewRef.value?.updateLastMessage(`❌ 任务执行失败：${error}`)
+  } finally {
     isProcessing.value = false
   }
 }
