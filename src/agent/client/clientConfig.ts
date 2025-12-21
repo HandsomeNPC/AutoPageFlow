@@ -9,6 +9,7 @@
  */
 export enum ClientType {
     MODEL = 'model',      // Direct model API calls (OpenAI-compatible)
+    MAXKB = 'maxkb',      // MaxKB platform integration
     CUSTOM = 'custom'     // Custom implementation
 }
 
