@@ -48,9 +48,19 @@ npm run build
 
 ### 2. 配置 Agent
 
-1. 首次使用时，点击右上角的“智能体管理按钮”
-2. 根据你的平台配置智能体
-3. 点击切换智能体
+AutoPageFlow 支持多种智能体平台，请根据你的需求选择并配置：
+
+#### 配置方式：
+
+1. 首次使用时，点击右上角的「智能体管理按钮」
+2. 选择智能体类型（OpenAI 兼容 API、MaxKB 等）
+3. 根据选择的类型填写相应配置
+4. 保存配置后,点击切换智能体即可使用
+
+#### 详细配置文档：
+
+- **📖 [OpenAI 兼容 API 配置指南](./doc/agentConfigGuide/model.md)** - 支持 OpenAI、通义千问等
+- **📖 [MaxKB 平台配置指南](./doc/agentConfigGuide/maxkb.md)** - 使用 MaxKB 知识库增强的智能体
 
 ### 3. 开始使用
 
