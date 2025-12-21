@@ -4,10 +4,11 @@
  */
 
 import type {ClientResponse} from '../clientResponse'
-import type {ModelClientMessage} from './modelClientMessage'
+import type {ModelClientMessage} from './types'
 import {BaseClient} from '../client'
 import {defaultModelClientConfig, type ModelClientConfig} from './modelClientConfig'
 import {buildSystemPrompt} from './modelClientSystemPrompt'
+import {sendChatCompletion} from './api'
 
 export class ModelClient extends BaseClient<ModelClientConfig> {
     private context: ModelClientMessage[] = []
@@ -39,23 +40,18 @@ export class ModelClient extends BaseClient<ModelClientConfig> {
         // Add new message to context
         this.context.push(userMessage)
 
-        const response = await fetch(`${this.config.baseUrl}/chat/completions`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${this.config.apiKey}`
-            },
-            body: JSON.stringify({
+        const content = await sendChatCompletion(
+            this.config.baseUrl,
+            this.config.apiKey,
+            {
                 model: this.config.modelName,
                 messages: this.context,
                 max_tokens: this.config.maxTokens,
                 temperature: this.config.temperature,
                 stream: false
-            })
-        })
+            }
+        )
 
-        const data = await response.json()
-        const content = data.choices[0].message?.content || ''
         const {thinking, action} = this.parseResponse(content)
 
         // 添加 assistant 回复到 context
