@@ -27,6 +27,7 @@ import AppFooter from '@/components/AppFooter.vue'
 import {useClientStore} from '@/stores/modules/client'
 import {ChatBrowserAgent} from '@/agent/chat-agent'
 import {ModelClient} from '@/agent/client/modelClient/modelClient'
+import {MaxkbClient} from '@/agent/client/maxkbClient/maxkbClient'
 import {ClientType} from '@/agent/client/clientConfig'
 import type {IClient} from '@/agent/client/client'
 
@@ -74,8 +75,11 @@ function createClient() {
       client = new ModelClient(config)
       break
     }
-    case ClientType.CUSTOM:
-      throw new Error('CUSTOM client 类型暂未实现')
+    case ClientType.MAXKB: {
+      const config = clientStore.getMaxkbClientConfig()
+      client = new MaxkbClient(config)
+      break
+    }
     default:
       throw new Error(`未知的 client 类型: ${clientType}`)
   }
@@ -94,8 +98,11 @@ function updateClientConfig() {
       currentClient!.updateConfig(config)
       break
     }
-    case ClientType.CUSTOM:
-      throw new Error('CUSTOM client 类型暂未实现')
+    case ClientType.MAXKB: {
+      const config = clientStore.getMaxkbClientConfig()
+      currentClient!.updateConfig(config)
+      break
+    }
     default:
       throw new Error(`未知的 client 类型: ${clientType}`)
   }

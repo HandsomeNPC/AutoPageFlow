@@ -43,6 +43,11 @@
     <ModelClientConfigDialog
         v-model:visible="modelConfigDialogVisible"
     />
+
+    <!-- MaxKB Client 配置弹框 -->
+    <MaxkbClientConfigDialog
+        v-model:visible="maxkbConfigDialogVisible"
+    />
   </el-dialog>
 </template>
 
@@ -53,6 +58,7 @@ import {ElMessage} from 'element-plus'
 import {useClientStore} from '@/stores/modules/client'
 import {ClientType} from '@/agent/client/clientConfig'
 import ModelClientConfigDialog from './ModelClientConfigDialog.vue'
+import MaxkbClientConfigDialog from './MaxkbClientConfigDialog.vue'
 
 const clientStore = useClientStore()
 
@@ -63,6 +69,7 @@ const emit = defineEmits<{
 }>()
 
 const modelConfigDialogVisible = ref(false)
+const maxkbConfigDialogVisible = ref(false)
 
 // Client 类型列表
 const clientTypes = [
@@ -73,10 +80,10 @@ const clientTypes = [
     configurable: true
   },
   {
-    value: ClientType.CUSTOM,
-    label: 'Custom Client',
-    description: '自定义实现的 Client',
-    configurable: false
+    value: ClientType.MAXKB,
+    label: 'MaxKB Client',
+    description: '使用 MaxKB 平台进行对话',
+    configurable: true
   }
 ]
 
@@ -99,8 +106,9 @@ const handleSelect = (type: ClientType) => {
 const handleConfig = (type: ClientType) => {
   if (type === ClientType.MODEL) {
     modelConfigDialogVisible.value = true
+  } else if (type === ClientType.MAXKB) {
+    maxkbConfigDialogVisible.value = true
   }
-  // 其他类型的配置可以在这里添加
 }
 
 const handleClose = () => {
